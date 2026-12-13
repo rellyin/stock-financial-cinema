@@ -29,6 +29,7 @@ stock-financial-cinema/
 ├── README.md
 ├── LICENSE                           # MIT License
 ├── scripts/
+│   ├── generate.py                   # 一键合一入口：抓取 + 生成 HTML + 内部 JS 语法校验（单条命令完成）
 │   ├── fetch_stock_data.py           # 股价 + 财报指标抓取脚本（Python 3 标准库 + 可选 yfinance）
 │   └── build_dashboard.py            # JSON / CSV -> 单文件 HTML 看板生成脚本
 ├── templates/
@@ -64,17 +65,17 @@ git clone https://github.com/rellyin/stock-financial-cinema.git ~/.claude/skills
 - **“用 MSFT 的季度净利润和股价变化做个能导出 1080P MP4 视频的看板”**
 - **“基于这份 CSV 做出特斯拉毛利率和股价牛熊周期的英文可视化页面”**
 
-### 命令行独立使用
+### 命令行一键生成（单条命令）
 
 ```bash
-# 1. 拉取苹果 (AAPL) 近 8 年季度自由现金流 + 股价
-python scripts/fetch_stock_data.py --ticker AAPL --metric fcf --years 8 --lang zh --output aapl-fcf.json
+# 一键拉取特斯拉 (TSLA) 近 9 年季度营收 + 股价并生成单文件 HTML 看板
+python scripts/generate.py --ticker TSLA --metric revenue --years 9 --lang zh --output tsla-revenue.html
 
-# 2. 一键生成单文件 HTML 看板（可直接双击打开或嵌入 Google Sites）
-python scripts/build_dashboard.py --config aapl-fcf.json --output aapl-fcf-dashboard.html
+# 一键拉取苹果 (AAPL) 近 8 年自由现金流 + 股价
+python scripts/generate.py --ticker AAPL --metric fcf --years 8 --lang zh --output aapl-fcf.html
 
 # 或直接运行内置 NVDA 示例
-python scripts/build_dashboard.py --config examples/nvda-revenue.json --output nvda-demo.html
+python scripts/generate.py --config examples/nvda-revenue.json --output nvda-demo.html
 ```
 
 ---
@@ -91,9 +92,8 @@ Generate an interactive, broadcast-grade 60FPS HTML dashboard and **1080P MP4 / 
 - **Procedural Symphonic Web Audio + 1080P Video Export**: WebCodecs (`VideoEncoder`/`AudioEncoder`) + `mp4-muxer` fast-start MP4 pipeline plus 48kHz stereo MediaRecorder MP4/WebM export.
 - **Zero-Dependency Python CLI**: Uses Python 3 stdlib out of the box (Yahoo Finance Chart + SEC EDGAR XBRL for US equities; optional `yfinance` for global equities).
 
-### Quick Start
+### Quick Start (Single Command)
 
 ```bash
-python scripts/fetch_stock_data.py --ticker NVDA --metric revenue --years 8 --lang en --output nvda.json
-python scripts/build_dashboard.py --config nvda.json --output nvda-dashboard.html
+python scripts/generate.py --ticker TSLA --metric revenue --years 9 --lang en --output tsla-dashboard.html
 ```
