@@ -114,7 +114,7 @@ METRIC_PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
-DEFAULT_SEC_UA = "StockFinancialCinemaSkill/1.0 (https://github.com/stock-financial-cinema)"
+DEFAULT_SEC_UA = "StockFinancialCinema contact@stockfinancialcinema.dev"
 DEFAULT_WEB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"
 
 
@@ -171,67 +171,64 @@ def fetch_sec_cik(ticker: str) -> tuple[str | None, str | None]:
 
 
 def extract_sec_quarterly_series(facts: dict[str, Any], tag_candidates: list[str]) -> dict[tuple[int, int], tuple[float, str]]:
-    """Extract single-quarter values (converting FY annual 10-K totals to Q4 when needed)."""
+    """Extract and merge single-quarter values across GAAP tag history (deriving Q4 = FY - Q1..Q3 when needed)."""
     us_gaap = facts.get("facts", {}).get("us-gaap", {})
-    raw_items: list[dict[str, Any]] = []
+    merged_q: dict[tuple[int, int], tuple[float, str]] = {}
 
-    for tag in tag_candidates:
+    # Walk from lowest-priority (legacy) to highest-priority (current ASC 606) tag
+    for tag in reversed(tag_candidates):
         node = us_gaap.get(tag)
         if not node:
             continue
         units = node.get("units", {})
         unit_vals = units.get("USD") or units.get("USD/shares") or (next(iter(units.values())) if units else [])
-        if unit_vals:
-            raw_items = unit_vals
-            break
-
-    if not raw_items:
-        return {}
-
-    q_vals: dict[tuple[int, int], tuple[float, str]] = {}
-    fy_vals: dict[int, tuple[float, dt.date, str]] = {}
-
-    # Sort so latest amended/filed reports take precedence cleanly if duplicate end dates exist
-    for entry in raw_items:
-        form = str(entry.get("form") or "")
-        if form not in {"10-Q", "10-K", "10-Q/A", "10-K/A"}:
+        if not unit_vals:
             continue
-        start_s = entry.get("start")
-        end_s = entry.get("end")
-        val = entry.get("val")
-        if not start_s or not end_s or val is None:
-            continue
-        d_start = dt.date.fromisoformat(start_s)
-        d_end = dt.date.fromisoformat(end_s)
-        days = (d_end - d_start).days
-        qk = quarter_key_from_date(d_end)
-        fy_lbl = f"FY{str(entry.get('fy') or d_end.year)[-2:]} {entry.get('fp') or f'Q{qk[1]}'}"
 
-        if 70 <= days <= 110:
-            q_vals[qk] = (float(val), fy_lbl)
-        elif 340 <= days <= 385 and entry.get("fp") == "FY":
-            fy_year = int(entry.get("fy") or d_end.year)
-            fy_vals[fy_year] = (float(val), d_end, f"FY{str(fy_year)[-2:]} Q4")
+        tag_q: dict[tuple[int, int], tuple[float, str]] = {}
+        tag_fy: dict[int, tuple[float, dt.date, str]] = {}
 
-    # Derive standalone Q4 where 10-K only reported full FY total: Q4 = FY - (prior 3 quarters)
-    all_qkeys = sorted(q_vals.keys())
-    for fy_year, (fy_total, d_end, fy_lbl) in fy_vals.items():
-        q4_key = quarter_key_from_date(d_end)
-        if q4_key in q_vals:
-            continue
-        # Find up to 3 preceding quarter keys within ~290 days before d_end
-        prior_sum = 0.0
-        prior_hits = 0
-        for qk in all_qkeys:
-            approx_end = dt.date(qk[0], qk[1] * 3, 28)
-            diff_days = (d_end - approx_end).days
-            if 55 <= diff_days <= 300:
-                prior_sum += q_vals[qk][0]
-                prior_hits += 1
-        if prior_hits == 3:
-            q_vals[q4_key] = (fy_total - prior_sum, fy_lbl)
+        ordered = sorted(unit_vals, key=lambda e: (str(e.get("end") or ""), str(e.get("filed") or "")))
+        for entry in ordered:
+            form = str(entry.get("form") or "")
+            if form not in {"10-Q", "10-K", "10-Q/A", "10-K/A"}:
+                continue
+            start_s = entry.get("start")
+            end_s = entry.get("end")
+            val = entry.get("val")
+            if not start_s or not end_s or val is None:
+                continue
+            d_start = dt.date.fromisoformat(start_s)
+            d_end = dt.date.fromisoformat(end_s)
+            days = (d_end - d_start).days
+            qk = quarter_key_from_date(d_end)
+            fy_lbl = f"FY{str(entry.get('fy') or d_end.year)[-2:]} {entry.get('fp') or f'Q{qk[1]}'}"
 
-    return q_vals
+            if 70 <= days <= 110:
+                tag_q[qk] = (float(val), fy_lbl)
+            elif 340 <= days <= 385 and entry.get("fp") == "FY":
+                fy_year = int(entry.get("fy") or d_end.year)
+                tag_fy[fy_year] = (float(val), d_end, f"FY{str(fy_year)[-2:]} Q4")
+
+        all_qkeys = sorted(tag_q.keys())
+        for fy_year, (fy_total, d_end, fy_lbl) in tag_fy.items():
+            q4_key = quarter_key_from_date(d_end)
+            if q4_key in tag_q:
+                continue
+            prior_sum = 0.0
+            prior_hits = 0
+            for qk in all_qkeys:
+                approx_end = dt.date(qk[0], qk[1] * 3, 28)
+                diff_days = (d_end - approx_end).days
+                if 55 <= diff_days <= 300:
+                    prior_sum += tag_q[qk][0]
+                    prior_hits += 1
+            if prior_hits == 3:
+                tag_q[q4_key] = (fy_total - prior_sum, fy_lbl)
+
+        merged_q.update(tag_q)
+
+    return merged_q
 
 
 def fetch_via_sec_and_yahoo(ticker: str, metric: str, years: int) -> tuple[list[dict[str, Any]], dict[str, str]]:
@@ -424,6 +421,50 @@ def scale_and_build_config(
     }
 
 
+def fetch_stock_config(ticker: str, metric: str, years: int, lang: str) -> tuple[dict[str, Any], str]:
+    """Fetch quarterly prices + financial metric and return (config_dict, data_source_name)."""
+    if metric not in METRIC_PRESETS:
+        raise ValueError(f"Unsupported metric '{metric}'. Choices: {', '.join(sorted(METRIC_PRESETS.keys()))}")
+
+    rows: list[dict[str, Any]] = []
+    info: dict[str, str] = {"name": ticker.upper(), "currency": "$"}
+    source = ""
+    is_us_style = "." not in ticker.strip()
+
+    if is_us_style and years >= 2:
+        try:
+            rows, info = fetch_via_sec_and_yahoo(ticker, metric, years)
+            source = "sec-edgar+yahoo-chart"
+        except Exception as sec_err:
+            print(f"[warn] SEC EDGAR fetch failed ({sec_err}); trying yfinance...")
+            rows, info = fetch_via_yfinance(ticker, metric, years)
+            source = "yfinance"
+        if len(rows) < 4:
+            try:
+                yf_rows, yf_info = fetch_via_yfinance(ticker, metric, years)
+                if len(yf_rows) > len(rows):
+                    rows, info, source = yf_rows, yf_info, "yfinance"
+            except Exception:
+                pass
+    else:
+        try:
+            import yfinance  # noqa: F401
+            rows, info = fetch_via_yfinance(ticker, metric, years)
+            source = "yfinance"
+        except Exception as yf_err:
+            print(f"[warn] yfinance failed ({yf_err}); trying SEC EDGAR + Yahoo Chart...")
+            rows, info = fetch_via_sec_and_yahoo(ticker, metric, years)
+            source = "sec-edgar+yahoo-chart"
+
+    if len(rows) < 2:
+        raise RuntimeError(
+            f"Fetched only {len(rows)} overlapping quarter(s) for {ticker} ({metric}). "
+            "Check ticker symbol or supply data via JSON/CSV."
+        )
+
+    return scale_and_build_config(rows, info, ticker, metric, lang), source
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch quarterly stock price & financial metric JSON config.")
     parser.add_argument("--ticker", required=True, help="Ticker symbol (e.g. AAPL, MSFT, NVDA, TSLA)")
@@ -433,44 +474,14 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True, help="Output JSON config path")
     args = parser.parse_args()
 
-    rows: list[dict[str, Any]] = []
-    info: dict[str, str] = {"name": args.ticker.upper(), "currency": "$"}
-    source = ""
-
     try:
-        import yfinance  # noqa: F401
-        rows, info = fetch_via_yfinance(args.ticker, args.metric, args.years)
-        source = "yfinance"
-    except ImportError:
-        rows, info = fetch_via_sec_and_yahoo(args.ticker, args.metric, args.years)
-        source = "sec-edgar+yahoo-chart"
-    except Exception as yf_err:
-        print(f"[warn] yfinance failed ({yf_err}); falling back to SEC EDGAR + Yahoo Chart...")
-        rows, info = fetch_via_sec_and_yahoo(args.ticker, args.metric, args.years)
-        source = "sec-edgar+yahoo-chart"
+        cfg, source = fetch_stock_config(args.ticker, args.metric, args.years, args.lang)
+    except Exception as exc:
+        raise SystemExit(str(exc))
 
-    # yfinance quarterly statements typically cap around 5 quarters; enrich US tickers via SEC EDGAR for longer lookbacks
-    if source == "yfinance" and args.years >= 3 and len(rows) < 8:
-        try:
-            sec_rows, sec_info = fetch_via_sec_and_yahoo(args.ticker, args.metric, args.years)
-            if len(sec_rows) > len(rows):
-                rows = sec_rows
-                if not info.get("name") or info["name"] == args.ticker.upper():
-                    info["name"] = sec_info.get("name") or info["name"]
-                source = "sec-edgar+yahoo-chart"
-        except Exception:
-            pass
-
-    if len(rows) < 2:
-        raise SystemExit(
-            f"Fetched only {len(rows)} overlapping quarter(s) for {args.ticker} ({args.metric}). "
-            "Check ticker symbol or supply data via JSON/CSV."
-        )
-
-    cfg = scale_and_build_config(rows, info, args.ticker, args.metric, args.lang)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[OK] Fetched {len(rows)} quarters for {args.ticker.upper()} ({args.metric}) via {source} -> {args.output}")
+    print(f"[OK] Fetched {len(cfg['points'])} quarters for {args.ticker.upper()} ({args.metric}) via {source} -> {args.output}")
 
 
 if __name__ == "__main__":
