@@ -1,0 +1,3509 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NVIDIA (NVDA) 季度收入与股价牛熊周期动态看板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js" defer></script>
+  <style>
+    /* =========================================================================
+       1. Precompiled Zero-Runtime Utility & Component Stylesheet
+          (Eliminates Tailwind Play CDN JIT & DOM MutationObserver overhead)
+       ========================================================================= */
+    :root {
+      --bg-terminal: #0a0c0e;
+      --bg-card: #13161a;
+      --brand-accent: #76b900;
+      --bull-green: #22ff88;
+      --bear-red: #ff4d4f;
+      --sec-gold: #fbbf24;
+      --cycle-cols: 8;
+    }
+
+    *, ::before, ::after {
+      box-sizing: border-box;
+      border-width: 0;
+      border-style: solid;
+      border-color: rgba(255, 255, 255, 0.12);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      line-height: 1.5;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(ellipse 85% 55% at 50% 0%, #14191f 0%, #0a0c0e 65%, #07080a 100%);
+      color: #e5e7eb;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: 100%;
+      font-weight: inherit;
+      line-height: inherit;
+      color: inherit;
+      margin: 0;
+      padding: 0;
+      background-color: transparent;
+      background-image: none;
+    }
+
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: inherit; }
+    svg, video, canvas { display: block; vertical-align: middle; }
+    video { max-width: 100%; height: auto; }
+
+    /* Terminal Custom Components (GPU Compositor Optimized) */
+    .header-pill {
+      background: linear-gradient(180deg, #171b21 0%, #111418 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .underline-metric {
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #15803d, #22c55e);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
+    }
+
+    .underline-bull-bear {
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #22ff88 0%, #34d399 42%, #f43f5e 65%, #ff4d4f 100%);
+      box-shadow: 0 0 12px rgba(34, 255, 136, 0.35), 0 0 12px rgba(255, 77, 79, 0.35);
+    }
+
+    .underline-sec {
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #eab308, #fbbf24);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+    }
+
+    .ctrl-group {
+      background: rgba(19, 22, 26, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-btn {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .ctrl-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    .ctrl-btn.active-bull {
+      background: linear-gradient(90deg, rgba(34, 255, 136, 0.16), rgba(255, 77, 79, 0.16));
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .ctrl-btn.active-gold {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde047;
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    #chartWrapper {
+      contain: layout style;
+    }
+
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.1);
+      height: 5px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    input[type="range"].scrubber::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: transparent;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #22ff88;
+      border: 2px solid #0a0c0e;
+      box-shadow: 0 0 10px rgba(34, 255, 136, 0.8);
+      margin-top: -4.5px;
+      transition: transform 0.15s ease, background-color 0.2s ease;
+    }
+    input[type="range"].scrubber.bear-thumb::-webkit-slider-thumb {
+      background: #ff4d4f;
+      box-shadow: 0 0 10px rgba(255, 77, 79, 0.85);
+    }
+    input[type="range"].scrubber.sec-thumb::-webkit-slider-thumb {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.22);
+    }
+
+    .glass-tooltip {
+      left: 0;
+      top: 0;
+      background: rgba(13, 16, 21, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition: opacity 0.1s ease;
+    }
+
+    .cycle-card {
+      background: linear-gradient(180deg, rgba(21, 25, 30, 0.92) 0%, rgba(15, 18, 22, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .cycle-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+    .cycle-card.selected-bull {
+      border-color: rgba(34, 255, 136, 0.65);
+      box-shadow: 0 0 18px rgba(34, 255, 136, 0.15);
+      background: linear-gradient(180deg, rgba(16, 42, 29, 0.85) 0%, rgba(15, 18, 22, 0.95) 100%);
+    }
+    .cycle-card.selected-bear {
+      border-color: rgba(255, 77, 79, 0.65);
+      box-shadow: 0 0 18px rgba(255, 77, 79, 0.15);
+      background: linear-gradient(180deg, rgba(48, 18, 22, 0.85) 0%, rgba(15, 18, 22, 0.95) 100%);
+    }
+
+    .btn-cinema {
+      background: linear-gradient(135deg, #16a34a 0%, #059669 50%, #0d9488 100%);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .btn-cinema:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 24px rgba(34, 255, 136, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      filter: brightness(1.08);
+    }
+    .btn-cinema.recording {
+      background: linear-gradient(135deg, #dc2626 0%, #e11d48 100%);
+      border-color: rgba(251, 113, 133, 0.65);
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.55);
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .rec-dot {
+      animation: pulseRec 1s infinite ease-in-out;
+    }
+
+    .eq-bar {
+      width: 2.5px;
+      height: 12px;
+      border-radius: 99px;
+      background: #22ff88;
+      transform-origin: bottom center;
+      transform: scaleY(0.35);
+      will-change: transform;
+    }
+
+    .modal-backdrop {
+      background: rgba(4, 6, 9, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    /* Layout & Utility Classes */
+    .relative { position: relative; }
+    .fixed { position: fixed; }
+    .inset-0 { inset: 0; }
+    .bottom-5 { bottom: 1.25rem; }
+    .left-1\/2 { left: 50%; }
+    .-translate-x-1\/2 { transform: translateX(-50%); }
+    .z-50 { z-index: 50; }
+    .z-\[60\] { z-index: 60; }
+    .z-\[70\] { z-index: 70; }
+
+    .block { display: block; }
+    .inline-block { display: inline-block; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .self-center { align-self: center; }
+    .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-start { justify-content: flex-start; }
+    .justify-end { justify-content: flex-end; }
+
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .order-1 { order: 1; }
+    .order-2 { order: 2; }
+    .order-3 { order: 3; }
+
+    .overflow-hidden { overflow: hidden; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .select-none { user-select: none; -webkit-user-select: none; }
+    .pointer-events-none { pointer-events-none: none; pointer-events: none; }
+    .cursor-pointer { cursor: pointer; }
+    .cursor-crosshair { cursor: crosshair; }
+
+    .w-full { width: 100%; }
+    .w-\[288px\] { width: 288px; }
+    .w-\[1px\] { width: 1px; }
+    .w-1\.5 { width: 0.375rem; }
+    .w-2 { width: 0.5rem; }
+    .w-2\.5 { width: 0.625rem; }
+    .w-3\.5 { width: 0.875rem; }
+    .w-5 { width: 1.25rem; }
+    .max-w-\[1480px\] { max-width: 1480px; }
+    .max-w-4xl { max-width: 56rem; }
+
+    .h-full { height: 100%; }
+    .h-\[3px\] { height: 3px; }
+    .h-1\.5 { height: 0.375rem; }
+    .h-2 { height: 0.5rem; }
+    .h-2\.5 { height: 0.625rem; }
+    .h-3 { height: 0.75rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .h-6 { height: 1.5rem; }
+    .h-7 { height: 1.75rem; }
+    .min-h-screen { min-height: 100vh; }
+    .min-h-\[420px\] { min-height: 420px; }
+    .min-h-\[360px\] { min-height: 360px; }
+    .max-h-\[62vh\] { max-height: 62vh; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+
+    .gap-0\.5 { gap: 0.125rem; }
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-\[2px\] { gap: 2px; }
+    .gap-x-3\.5 { column-gap: 0.875rem; }
+    .gap-y-1\.5 { row-gap: 0.375rem; }
+
+    .p-0\.5 { padding: 0.125rem; }
+    .p-1 { padding: 0.25rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+
+    .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pt-2\.5 { padding-top: 0.625rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
+
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2\.5 { margin-top: 0.625rem; }
+    .mt-3 { margin-top: 0.75rem; }
+    .mb-0\.5 { margin-bottom: 0.125rem; }
+    .mb-2\.5 { margin-bottom: 0.625rem; }
+    .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', 'Inter', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+
+    .leading-none { line-height: 1; }
+    .leading-tight { line-height: 1.25; }
+    .leading-snug { line-height: 1.375; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .underline { text-decoration-line: underline; }
+    .no-underline { text-decoration-line: none; }
+
+    .text-white { color: #ffffff; }
+    .text-zinc-100 { color: #f4f4f5; }
+    .text-zinc-200 { color: #e4e4e7; }
+    .text-zinc-300 { color: #d4d4d8; }
+    .text-zinc-400 { color: #a1a1aa; }
+    .text-zinc-500 { color: #71717a; }
+    .text-emerald-300 { color: #6ee7b7; }
+    .text-emerald-400 { color: #34d399; }
+    .text-rose-200 { color: #fecdd3; }
+    .text-rose-300 { color: #fda4af; }
+    .text-rose-400 { color: #fb7185; }
+    .text-amber-300 { color: #fcd34d; }
+    .text-\[\#22ff88\] { color: #22ff88; }
+    .text-\[\#ff4d4f\] { color: #ff4d4f; }
+
+    .bg-black { background-color: #000000; }
+    .bg-black\/60 { background-color: rgba(0, 0, 0, 0.6); }
+    .bg-white\/10 { background-color: rgba(255, 255, 255, 0.1); }
+    .bg-white\/15 { background-color: rgba(255, 255, 255, 0.15); }
+    .bg-\[\#16a34a\] { background-color: #16a34a; }
+    .bg-\[\#366248\]\/70 { background-color: rgba(54, 98, 72, 0.7); }
+    .bg-\[\#22ff88\] { background-color: #22ff88; }
+    .bg-\[\#ff4d4f\] { background-color: #ff4d4f; }
+    .bg-\[\#fbbf24\] { background-color: #fbbf24; }
+    .bg-\[\#13161a\]\/90 { background-color: rgba(19, 22, 26, 0.92); }
+    .bg-\[\#161b22\]\/95 { background-color: rgba(22, 27, 34, 0.96); }
+    .bg-\[\#11151b\] { background-color: #11151b; }
+    .bg-\[\#0d1015\] { background-color: #0d1015; }
+    .bg-rose-500 { background-color: #f43f5e; }
+    .bg-rose-500\/15 { background-color: rgba(244, 63, 94, 0.15); }
+    .bg-rose-500\/20 { background-color: rgba(244, 63, 94, 0.2); }
+    .bg-rose-950\/40 { background-color: rgba(76, 5, 25, 0.4); }
+    .bg-rose-950\/60 { background-color: rgba(76, 5, 25, 0.6); }
+    .bg-emerald-500\/15 { background-color: rgba(16, 185, 129, 0.15); }
+    .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
+    .bg-emerald-900\/50 { background-color: rgba(6, 78, 59, 0.5); }
+    .bg-emerald-600 { background-color: #059669; }
+    .bg-amber-500\/20 { background-color: rgba(245, 158, 11, 0.2); }
+
+    .border { border-width: 1px; }
+    .border-t { border-top-width: 1px; }
+    .border-b { border-bottom-width: 1px; }
+    .border-transparent { border-color: transparent; }
+    .border-white\/5 { border-color: rgba(255, 255, 255, 0.05); }
+    .border-white\/10 { border-color: rgba(255, 255, 255, 0.1); }
+    .border-white\/15 { border-color: rgba(255, 255, 255, 0.15); }
+    .border-white\/\[0\.06\] { border-color: rgba(255, 255, 255, 0.06); }
+    .border-white\/\[0\.07\] { border-color: rgba(255, 255, 255, 0.07); }
+    .border-\[\#5ea17a\] { border-color: #5ea17a; }
+    .border-rose-500\/35 { border-color: rgba(244, 63, 94, 0.35); }
+    .border-rose-500\/40 { border-color: rgba(244, 63, 94, 0.4); }
+    .border-emerald-400\/35 { border-color: rgba(52, 211, 153, 0.35); }
+    .border-emerald-400\/50 { border-color: rgba(52, 211, 153, 0.5) !important; }
+    .border-emerald-500\/30 { border-color: rgba(16, 185, 129, 0.3); }
+    .border-emerald-500\/35 { border-color: rgba(16, 185, 129, 0.35); }
+    .border-amber-500\/35 { border-color: rgba(245, 158, 11, 0.35); }
+
+    .rounded-sm { border-radius: 0.125rem; }
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4); }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65); }
+    .shadow-\[0_0_6px_\#22ff88\] { box-shadow: 0 0 6px #22ff88; }
+    .shadow-\[0_0_6px_\#ff4d4f\] { box-shadow: 0 0 6px #ff4d4f; }
+    .shadow-\[0_0_6px_\#fbbf24\] { box-shadow: 0 0 6px #fbbf24; }
+
+    .accent-\[\#22ff88\] { accent-color: #22ff88; }
+    .accent-\[\#fbbf24\] { accent-color: #fbbf24; }
+    .opacity-0 { opacity: 0; }
+    .opacity-40 { opacity: 0.4; }
+
+    .transition { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease; }
+    .transition-all { transition: all 0.2s ease; }
+    .duration-200 { transition-duration: 200ms; }
+
+    .hover\:text-white:hover { color: #ffffff; }
+    .hover\:text-zinc-200:hover { color: #e4e4e7; }
+    .hover\:text-emerald-300:hover { color: #6ee7b7; }
+    .hover\:bg-white\/10:hover { background-color: rgba(255, 255, 255, 0.1); }
+    .hover\:bg-emerald-500:hover { background-color: #10b981; }
+    .hover\:border-white\/20:hover { border-color: rgba(255, 255, 255, 0.2); }
+    .hover\:border-white\/25:hover { border-color: rgba(255, 255, 255, 0.25); }
+    .hover\:border-emerald-400\/40:hover { border-color: rgba(52, 211, 153, 0.4); }
+
+    .hidden { display: none !important; }
+
+    @media (min-width: 640px) {
+      .sm\:inline { display: inline !important; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:px-7 { padding-left: 1.75rem; padding-right: 1.75rem; }
+      .sm\:py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+      .sm\:p-4 { padding: 1rem; }
+      .sm\:gap-4 { gap: 1rem; }
+      .sm\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
+      .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+      .sm\:text-\[11px\] { font-size: 11px; }
+      .sm\:min-h-\[490px\] { min-height: 490px; }
+      .sm\:min-h-\[430px\] { min-height: 430px; }
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (min-width: 1024px) {
+      .lg\:px-8 { padding-left: 2rem; padding-right: 2rem; }
+    }
+
+    @media (min-width: 1280px) {
+      .xl\:grid-cols-\[1fr_auto_1fr\] { grid-template-columns: 1fr auto 1fr; }
+      .xl\:grid-cols-dyn { grid-template-columns: repeat(var(--cycle-cols, 8), minmax(0, 1fr)); }
+      .xl\:order-1 { order: 1; }
+      .xl\:order-2 { order: 2; }
+      .xl\:justify-start { justify-content: flex-start; }
+      .xl\:justify-end { justify-content: flex-end; }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen px-3 sm:px-6 lg:px-8 py-4 sm:py-5 select-none">
+
+  <div class="w-full max-w-[1480px] mx-auto flex flex-col flex-1 gap-3.5">
+
+    <!-- 1. Top Header: Live Telemetry (Left) + Centered Brand Pill + Legend (Right) -->
+    <header class="grid grid-cols-1 xl:grid-cols-[1fr_auto_1fr] items-center gap-3">
+
+      <div class="order-2 xl:order-1 flex flex-wrap items-center justify-center xl:justify-start gap-2 text-xs">
+        <div class="ctrl-group rounded-xl px-3 py-2 flex items-center gap-3">
+          <div class="flex flex-col">
+            <span id="liveDateLabel" class="text-[10px] text-zinc-500">当前节点</span>
+            <span id="liveDate" class="font-mono-num font-bold text-white text-sm leading-tight">--</span>
+          </div>
+          <div class="w-[1px] h-6 bg-white/10"></div>
+          <div class="flex flex-col">
+            <span id="liveFinLabel" class="text-[10px] text-zinc-500">--</span>
+            <span id="liveFinVal" class="font-mono-num font-bold text-emerald-400 text-sm leading-tight">--</span>
+          </div>
+          <div class="w-[1px] h-6 bg-white/10"></div>
+          <div class="flex flex-col">
+            <span id="liveMetricLabel" class="text-[10px] text-zinc-500">--</span>
+            <span id="liveMetricVal" class="font-mono-num font-bold text-[#22ff88] text-sm leading-tight">--</span>
+          </div>
+          <div id="livePhaseBadge" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/20 text-[#22ff88] border border-emerald-500/35">
+            --
+          </div>
+        </div>
+      </div>
+
+      <div class="order-1 xl:order-2 flex justify-center">
+        <div class="header-pill rounded-2xl px-5 sm:px-7 py-3 flex items-center gap-4">
+          <div id="brandLogoMount" class="shrink-0"><svg width="46" height="34" viewBox="0 0 64 46" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="NVIDIA Logo"><rect x="24" y="2" width="38" height="42" rx="2" fill="#76b900"/><path d="M24 14.5C15.8 14.5 9.2 19.6 6.2 23C9.6 27.2 16.5 32.5 24 32.5V28.3C18.6 28.3 13.8 24.8 11.4 22.8C13.9 20.6 18.4 18 24 18V14.5Z" fill="#76b900"/><path d="M24 8.5C12.2 8.5 3.6 16.3 0.5 22.8C4.4 29.5 13 37.5 24 37.5V34.2C14.7 34.2 7.5 27.6 4.4 22.9C7.3 18.1 14.4 11.8 24 11.8V8.5Z" fill="#76b900"/><path d="M24 18C28.8 18 33.4 20.4 36.2 23.2C33.2 26.2 28.9 28.3 24 28.3V32.5C31.2 32.5 37.8 28.4 42.2 23.2C37.6 17.8 31.1 14.5 24 14.5V18Z" fill="#0d1115"/><path d="M24 11.8C33.8 11.8 41.8 17.5 46.5 23.2C41.5 29.4 33.5 34.2 24 34.2V37.5C35.8 37.5 45.8 31.4 51.8 23.2C45.8 14.8 35.8 8.5 24 8.5V11.8Z" fill="#0d1115"/><path d="M24 20.8C21.2 20.8 18.8 22.1 17.5 23.3C19 24.7 21.3 25.8 24 25.8C26.7 25.8 29 24.7 30.5 23.3C29.1 22.1 26.8 20.8 24 20.8Z" fill="#76b900"/></svg></div>
+          <div class="flex flex-col">
+            <div class="flex items-end gap-3.5 sm:gap-4">
+              <div class="flex flex-col">
+                <span id="headerLeftTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white leading-none">Metric</span>
+                <div class="underline-metric w-full mt-1.5"></div>
+              </div>
+              <div class="w-[1px] h-7 bg-white/15 self-center"></div>
+              <div class="flex flex-col">
+                <span id="headerRightTitle" class="text-lg sm:text-2xl font-bold tracking-tight text-white leading-none">Stock Price</span>
+                <div id="headerRightUnderline" class="underline-bull-bear w-full mt-1.5"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 mt-1.5">
+              <span id="brandNameText" class="text-xs sm:text-sm font-semibold tracking-wider text-zinc-300">--</span>
+              <span id="brandTickerBadge" class="text-[10px] sm:text-[11px] font-mono-num font-semibold text-zinc-400 px-1.5 py-0.5 rounded bg-black/60 border border-white/15 leading-none">--</span>
+              <span id="brandSubtitleText" class="text-[10px] text-zinc-500 hidden sm:inline"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-3 flex flex-wrap items-center justify-center xl:justify-end gap-x-3.5 gap-y-1.5 text-[11px] text-zinc-300">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-[#16a34a] inline-block"></span>
+          <span id="legendActualText">实际数值</span>
+        </span>
+        <span id="legendForecastWrap" class="hidden flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm bg-[#366248]/70 border border-[#5ea17a] inline-block"></span>
+          <span id="legendForecastText">预期数值 (e)</span>
+        </span>
+        <span id="legendBull" class="flex items-center gap-1.5">
+          <span class="w-3.5 h-[3px] rounded-full bg-[#22ff88] shadow-[0_0_6px_#22ff88] inline-block"></span>
+          <span id="legendBullText">牛市阶段</span>
+        </span>
+        <span id="legendBear" class="flex items-center gap-1.5">
+          <span class="w-3.5 h-[3px] rounded-full bg-[#ff4d4f] shadow-[0_0_6px_#ff4d4f] inline-block"></span>
+          <span id="legendBearText">熊市阶段</span>
+        </span>
+        <span id="legendSec" class="hidden flex items-center gap-1.5">
+          <span class="w-3.5 h-[3px] rounded-full bg-[#fbbf24] shadow-[0_0_6px_#fbbf24] inline-block"></span>
+          <span id="legendSecText">辅助指标</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. Interactive Control Bar -->
+    <section class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="metricSwitcher" class="ctrl-group rounded-xl p-1 flex items-center text-xs font-medium">
+          <button id="btnMetricPrice" class="ctrl-btn active-bull px-3 py-1.5 rounded-lg border border-transparent cursor-pointer">
+            <span id="btnMetricPriceText">股价走势</span>
+          </button>
+          <button id="btnMetricSec" class="hidden ctrl-btn text-zinc-400 hover:text-zinc-200 px-3 py-1.5 rounded-lg border border-transparent cursor-pointer">
+            <span id="btnMetricSecText">辅助指标</span>
+          </button>
+        </div>
+
+        <div id="scaleSwitcher" class="ctrl-group rounded-xl p-1 flex items-center text-xs font-medium">
+          <button id="btnScaleLinear" class="ctrl-btn active px-2.5 py-1.5 rounded-lg cursor-pointer">线性坐标</button>
+          <button id="btnScaleLog" class="ctrl-btn text-zinc-400 hover:text-zinc-200 px-2.5 py-1.5 rounded-lg cursor-pointer">对数坐标</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label id="bandsToggleWrap" class="ctrl-group rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs text-zinc-300 cursor-pointer hover:border-white/20 transition">
+            <input id="toggleBands" type="checkbox" checked class="accent-[#22ff88] w-3.5 h-3.5 rounded cursor-pointer" />
+            <span id="lblBandsToggle">牛熊背景带</span>
+          </label>
+          <label class="ctrl-group rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs text-zinc-300 cursor-pointer hover:border-white/20 transition">
+            <input id="toggleMilestones" type="checkbox" checked class="accent-[#fbbf24] w-3.5 h-3.5 rounded cursor-pointer" />
+            <span id="lblMilestonesToggle">关键节点</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="rangeSwitcher" class="ctrl-group rounded-xl p-1 flex items-center gap-1 text-xs font-medium"></div>
+    </section>
+
+    <!-- 3. Core Dual-Axis Chart Workspace -->
+    <main class="relative flex-1 flex flex-col rounded-2xl bg-[#13161a]/90 border border-white/[0.07] p-2 sm:p-4 shadow-2xl min-h-[420px] sm:min-h-[490px]">
+      <div id="chartWrapper" class="relative w-full flex-1 min-h-[360px] sm:min-h-[430px]">
+        <canvas id="mainChart" class="w-full h-full block cursor-crosshair"></canvas>
+
+        <!-- High-Precision GPU-Composited Tooltip -->
+        <div id="tooltip" class="glass-tooltip fixed z-50 rounded-xl p-3.5 w-[288px] opacity-0 pointer-events-none">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-2.5">
+            <div>
+              <div id="ttQuarter" class="text-sm font-bold text-white leading-tight">--</div>
+              <div id="ttFiscal" class="text-[11px] text-zinc-400 font-mono-num">--</div>
+            </div>
+            <span id="ttPhaseBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#22ff88] border border-emerald-500/35">--</span>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div id="ttPriceRow" class="flex items-center justify-between">
+              <span class="text-zinc-400 flex items-center gap-1.5">
+                <span id="ttPriceDot" class="w-2 h-2 rounded-full bg-[#22ff88]"></span>
+                <span id="ttPriceLabelText">股价</span>
+              </span>
+              <div class="text-right">
+                <span id="ttPrice" class="font-mono-num font-bold text-white text-sm">--</span>
+                <div id="ttPriceMeta" class="text-[10px] font-mono-num text-zinc-400">--</div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-white/5">
+              <span class="text-zinc-400 flex items-center gap-1.5">
+                <span id="ttFinDot" class="w-2 h-2 rounded-sm bg-[#16a34a]"></span>
+                <span id="ttFinLabelText">财务指标</span>
+              </span>
+              <div class="text-right">
+                <span id="ttFinVal" class="font-mono-num font-bold text-emerald-400 text-sm">--</span>
+                <div id="ttFinGrowth" class="text-[10px] font-mono-num text-emerald-400">--</div>
+              </div>
+            </div>
+
+            <div id="ttSecRow" class="hidden flex items-center justify-between pt-1 border-t border-white/5">
+              <span class="text-zinc-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#fbbf24]"></span>
+                <span id="ttSecLabelText">辅助指标</span>
+              </span>
+              <span id="ttSecVal" class="font-mono-num font-semibold text-amber-300">--</span>
+            </div>
+          </div>
+
+          <div id="ttContextBox" class="mt-2.5 pt-2 border-t border-white/10">
+            <div id="ttCycleTitle" class="text-[10px] font-semibold text-zinc-400 mb-0.5">--</div>
+            <div id="ttContextText" class="text-[11px] text-zinc-200 leading-snug"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Time-Lapse Player & Scrubber -->
+      <div class="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-col gap-2.5 px-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button id="btnPlayPause" class="ctrl-group hover:border-white/25 px-3 py-1.5 rounded-lg text-xs font-medium text-white flex items-center gap-1.5 cursor-pointer transition">
+              <span id="playIcon" class="text-[#22ff88]">▶</span>
+              <span id="playText">播放演进</span>
+            </button>
+            <button id="btnReplay" class="ctrl-group hover:border-white/25 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-300 hover:text-white cursor-pointer transition">
+              ↺ <span id="replayLabel">重播</span>
+            </button>
+            <div class="ctrl-group rounded-lg p-0.5 flex items-center gap-0.5 text-[11px] font-mono-num" role="group" aria-label="Speed">
+              <button data-speed="0.5" class="speed-btn ctrl-btn active px-2 py-1 rounded-md cursor-pointer">0.5x</button>
+              <button data-speed="1" class="speed-btn ctrl-btn text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-md cursor-pointer">1x</button>
+              <button data-speed="2" class="speed-btn ctrl-btn text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-md cursor-pointer">2x</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnToggleBgm" class="ctrl-group hover:border-emerald-400/40 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-200 flex items-center gap-2 cursor-pointer transition">
+              <span id="bgmIcon" class="text-amber-300">♫</span>
+              <span id="bgmText">开启史诗配乐</span>
+              <span id="eqMini" class="flex items-end gap-[2px] h-3 w-5 justify-center opacity-40">
+                <span class="eq-bar" style="transform:scaleY(0.28)"></span>
+                <span class="eq-bar" style="transform:scaleY(0.45)"></span>
+                <span class="eq-bar" style="transform:scaleY(0.36)"></span>
+                <span class="eq-bar" style="transform:scaleY(0.52)"></span>
+              </span>
+            </button>
+
+            <div id="recStatusPill" class="hidden ctrl-group border-rose-500/40 bg-rose-950/40 px-3 py-1.5 rounded-lg text-xs font-mono-num text-rose-200 flex items-center gap-2">
+              <span class="rec-dot w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+              <span id="recStatusText">录制中 1080P · 00:00</span>
+            </div>
+
+            <div class="ctrl-group rounded-lg p-0.5 flex items-center gap-0.5 text-[11px] font-mono-num" role="group" aria-label="Format">
+              <button data-format="webm" class="format-btn ctrl-btn active px-2 py-1 rounded-md cursor-pointer">WebM</button>
+              <button data-format="mp4" class="format-btn ctrl-btn text-zinc-400 hover:text-zinc-200 px-2 py-1 rounded-md cursor-pointer">MP4</button>
+            </div>
+
+            <button id="btnRecordVideo" class="btn-cinema px-3.5 py-1.5 rounded-lg text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer">
+              <span id="recBtnIcon">🎬</span>
+              <span id="recBtnText">生成史诗视频 (1080P)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full flex items-center gap-3">
+          <span id="scrubberStart" class="text-[11px] font-mono-num text-zinc-500 shrink-0">--</span>
+          <input id="timeScrubber" type="range" min="0" max="1" step="0.01" value="1" class="scrubber w-full" aria-label="Timeline" />
+          <span id="scrubberEnd" class="text-[11px] font-mono-num text-zinc-500 shrink-0">--</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- 4. Bottom Bull/Bear Cycle Cards -->
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2 text-xs text-zinc-400">
+          <span id="cycleStripTitle" class="font-semibold text-zinc-200">历史牛熊周期总览</span>
+          <span id="cycleStripHint" class="text-[11px] text-zinc-500 hidden sm:inline">点击任意周期卡片可聚焦高亮该区间，再次点击恢复全景</span>
+        </div>
+        <button id="btnResetCycle" class="hidden text-[11px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer">
+          重置为全景视图
+        </button>
+      </div>
+
+      <div id="cycleGrid" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-dyn gap-2"></div>
+    </section>
+
+  </div>
+
+  <!-- Non-blocking Toast Banner -->
+  <div id="toastMsg" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-[#161b22]/95 border border-emerald-400/35 text-xs font-medium text-zinc-100 shadow-2xl opacity-0 pointer-events-none transition-all duration-200"></div>
+
+  <!-- 1080P Cinema Video Export Preview & Download Modal -->
+  <div id="videoModal" class="modal-backdrop fixed inset-0 z-[70] hidden items-center justify-center p-4">
+    <div class="w-full max-w-4xl rounded-2xl bg-[#11151b] border border-white/15 shadow-2xl overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-[#0d1015] border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <span id="modalTitle" class="text-sm font-bold text-white">🎬 史诗级高清视频已生成</span>
+          <span id="videoSpecBadge" class="text-[10px] font-mono-num px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">1920×1080 · 30FPS</span>
+        </div>
+        <button id="btnCloseModal" class="text-zinc-400 hover:text-white text-lg px-2 py-0.5 rounded-lg hover:bg-white/10 cursor-pointer transition" aria-label="Close">✕</button>
+      </div>
+
+      <div class="bg-black p-2 sm:p-4 flex flex-col items-center justify-center gap-2.5">
+        <video id="exportedVideo" controls playsinline preload="auto" class="w-full max-h-[62vh] rounded-xl border border-white/10 shadow-xl bg-black"></video>
+        <div id="videoDecodeWarn" class="hidden w-full rounded-xl bg-rose-950/60 border border-rose-500/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-200">
+          <span id="decodeWarnText">当前浏览器无法直接预览该封装格式，建议切换为高兼容 WebM 格式重新录制，或下载后使用本地播放器打开。</span>
+          <button id="btnRetryWebm" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer transition">改用 WebM 重新录制</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#0d1015] border-t border-white/10">
+        <div id="videoMetaInfo" class="text-xs text-zinc-400 font-mono-num">
+          已封装视频轨与实时合成交响音轨，可直接下载分享
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="btnRecordAgain" class="ctrl-group hover:border-white/25 px-3.5 py-2 rounded-xl text-xs font-medium text-zinc-200 cursor-pointer transition">
+            ↺ <span id="btnRecordAgainText">重新录制</span>
+          </button>
+          <a id="btnDownloadVideo" href="#" download="Stock_Epic_1080p.webm" class="btn-cinema px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 no-underline">
+            <span>⬇</span>
+            <span id="btnDownloadText">下载高清视频</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DASHBOARD_CONFIG = {"lang":"zh","company":{"name":"NVIDIA","ticker":"NVDA","subtitle":"季度收入与牛熊周期走势","accentColor":"#76b900","logoSvg":"<svg width=\"46\" height=\"34\" viewBox=\"0 0 64 46\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-label=\"NVIDIA Logo\"><rect x=\"24\" y=\"2\" width=\"38\" height=\"42\" rx=\"2\" fill=\"#76b900\"/><path d=\"M24 14.5C15.8 14.5 9.2 19.6 6.2 23C9.6 27.2 16.5 32.5 24 32.5V28.3C18.6 28.3 13.8 24.8 11.4 22.8C13.9 20.6 18.4 18 24 18V14.5Z\" fill=\"#76b900\"/><path d=\"M24 8.5C12.2 8.5 3.6 16.3 0.5 22.8C4.4 29.5 13 37.5 24 37.5V34.2C14.7 34.2 7.5 27.6 4.4 22.9C7.3 18.1 14.4 11.8 24 11.8V8.5Z\" fill=\"#76b900\"/><path d=\"M24 18C28.8 18 33.4 20.4 36.2 23.2C33.2 26.2 28.9 28.3 24 28.3V32.5C31.2 32.5 37.8 28.4 42.2 23.2C37.6 17.8 31.1 14.5 24 14.5V18Z\" fill=\"#0d1115\"/><path d=\"M24 11.8C33.8 11.8 41.8 17.5 46.5 23.2C41.5 29.4 33.5 34.2 24 34.2V37.5C35.8 37.5 45.8 31.4 51.8 23.2C45.8 14.8 35.8 8.5 24 8.5V11.8Z\" fill=\"#0d1115\"/><path d=\"M24 20.8C21.2 20.8 18.8 22.1 17.5 23.3C19 24.7 21.3 25.8 24 25.8C26.7 25.8 29 24.7 30.5 23.3C29.1 22.1 26.8 20.8 24 20.8Z\" fill=\"#76b900\"/><\/svg>","logoCanvasPaths":[{"type":"rect","x":24,"y":2,"w":38,"h":42,"r":2,"fill":"#76b900"},{"type":"path","d":"M24 14.5C15.8 14.5 9.2 19.6 6.2 23C9.6 27.2 16.5 32.5 24 32.5V28.3C18.6 28.3 13.8 24.8 11.4 22.8C13.9 20.6 18.4 18 24 18V14.5Z","fill":"#76b900"},{"type":"path","d":"M24 8.5C12.2 8.5 3.6 16.3 0.5 22.8C4.4 29.5 13 37.5 24 37.5V34.2C14.7 34.2 7.5 27.6 4.4 22.9C7.3 18.1 14.4 11.8 24 11.8V8.5Z","fill":"#76b900"},{"type":"path","d":"M24 18C28.8 18 33.4 20.4 36.2 23.2C33.2 26.2 28.9 28.3 24 28.3V32.5C31.2 32.5 37.8 28.4 42.2 23.2C37.6 17.8 31.1 14.5 24 14.5V18Z","fill":"#0d1115"},{"type":"path","d":"M24 11.8C33.8 11.8 41.8 17.5 46.5 23.2C41.5 29.4 33.5 34.2 24 34.2V37.5C35.8 37.5 45.8 31.4 51.8 23.2C45.8 14.8 35.8 8.5 24 8.5V11.8Z","fill":"#0d1115"},{"type":"path","d":"M24 20.8C21.2 20.8 18.8 22.1 17.5 23.3C19 24.7 21.3 25.8 24 25.8C26.7 25.8 29 24.7 30.5 23.3C29.1 22.1 26.8 20.8 24 20.8Z","fill":"#76b900"}]},"financialMetric":{"title":"Revenue","label":"季度收入","slug":"Revenue","actualLegend":"实际收入","forecastLegend":"预期收入 (e)","prefix":"$","suffix":"B","decimals":1,"tooltipDecimals":2},"priceMetric":{"title":"Stock Price","label":"股价","tooltipLabel":"股价 (拆股后)","currency":"$","decimals":2,"zeroBased":true},"secondaryMetric":{"enabled":true,"title":"Forward P/E","label":"预期市盈率","buttonLabel":"预期市盈率 (Forward P/E)","legendLabel":"预期市盈率 (金)","tooltipLabel":"预期市盈率 (Fwd P/E)","prefix":"","suffix":"x","decimals":1},"forecast":{"title":"🚀 2026 – 2028(e) AI 算力超级周期预测","description":"华尔街预期单季收入将从 $115.8B 迈向 $236.7B，持续刷新半导体行业历史纪录"},"ranges":[{"id":"all","label":"全部 (16-28e)","startIdx":0,"endIdx":48},{"id":"ai","label":"AI浪潮 (22-28e)","startIdx":24,"endIdx":48},{"id":"3y","label":"近3年 (24-28e)","startIdx":30,"endIdx":48}],"cycles":[{"id":1,"type":"bull","name":"游戏与矿卡周期","span":"16 Q3 – 18 Q3","pct":"+361%","fromPrice":1.55,"toPrice":7.15,"xStart":0.0,"xEnd":8.2,"qStart":0,"qEnd":8,"driver":"Pascal 架构大卖叠加早期加密挖矿热潮，股价稳步翻倍"},{"id":2,"type":"bear","name":"矿潮退去去库存","span":"18 Q4 – 19 Q1","pct":"-55%","fromPrice":7.15,"toPrice":3.19,"xStart":8.2,"xEnd":10.2,"qStart":8,"qEnd":10,"driver":"2018 矿潮泡沫破裂与渠道库存积压，股价腰斩回调"},{"id":3,"type":"bull","name":"数据中心与 RTX 30","span":"19 Q2 – 21 Q4","pct":"+946%","fromPrice":3.19,"toPrice":33.38,"xStart":10.2,"xEnd":21.3,"qStart":10,"qEnd":21,"driver":"RTX 30 显卡一卡难求、数据中心崛起与 4拆1 拆股催化"},{"id":4,"type":"bear","name":"美联储加息熊市","span":"21 Q4 – 22 Q3","pct":"-66%","fromPrice":33.38,"toPrice":11.23,"xStart":21.3,"xEnd":24.4,"qStart":21,"qEnd":24,"driver":"全球激进加息杀估值与游戏业务大幅下滑，触底 $11.23"},{"id":5,"type":"bull","name":"生成式 AI / Hopper","span":"22 Q4 – 25 Q1","pct":"+1264%","fromPrice":11.23,"toPrice":153.13,"xStart":24.4,"xEnd":33.6,"qStart":24,"qEnd":34,"driver":"ChatGPT 引爆算力军备竞赛，H100/H200 推动营收指数级增长"},{"id":6,"type":"bear","name":"关税与 CapEx 担忧","span":"25 Q1 – 25 Q2","pct":"-37%","fromPrice":153.13,"toPrice":96.6,"xStart":33.6,"xEnd":34.8,"qStart":34,"qEnd":35,"driver":"AI 资本开支质疑、出口限制与关税冲击引发快速深回调"},{"id":7,"type":"bull","name":"Blackwell 全面放量","span":"25 Q2 – 26 Q2","pct":"+148%","fromPrice":96.6,"toPrice":239.24,"xStart":34.8,"xEnd":39.6,"qStart":35,"qEnd":40,"driver":"Blackwell 机柜大规模交付，单季营收冲向千亿美元创新高"},{"id":8,"type":"bear","name":"宏观紧缩杀估值","span":"26 Q2 – 26 Q4","pct":"-47%","fromPrice":239.24,"toPrice":127.53,"xStart":39.6,"xEnd":40.5,"qStart":39,"qEnd":40,"driver":"业绩破千亿但遭遇宏观流动性紧缩，Forward P/E 压缩至 9.0x"}],"knots":[[0.0,1.55,26.5],[2.0,2.61,25.5],[4.0,5.15,29.2],[6.0,5.79,41.0],[8.2,7.15,63.8],[9.2,3.55,37.0],[10.2,3.19,34.5],[13.0,5.91,40.2],[14.4,5.1,34.0],[16.0,13.53,46.8],[18.5,16.2,44.0],[20.2,24.8,82.0],[21.3,33.38,158.4],[22.4,19.2,78.0],[23.5,14.5,32.0],[24.4,11.23,21.5],[26.0,27.75,25.2],[27.5,46.8,22.0],[29.0,61.53,30.5],[30.5,92.0,38.5],[31.8,132.0,42.0],[33.6,153.13,33.5],[34.8,96.6,20.8],[36.0,168.0,22.5],[37.5,195.0,19.4],[39.6,239.24,18.2],[40.1,178.0,13.4],[40.5,127.53,9.0]],"points":[{"label":"Q3 16","fiscal":"FY17 Q3","metric":2.0,"price":1.55,"sec":26.5,"est":false},{"label":"Q4 16","fiscal":"FY17 Q4","metric":2.17,"price":2.67,"sec":28.0,"est":false},{"label":"Q1 17","fiscal":"FY18 Q1","metric":1.94,"price":2.61,"sec":25.5,"est":false},{"label":"Q2 17","fiscal":"FY18 Q2","metric":2.23,"price":4.06,"sec":27.8,"est":false},{"label":"Q3 17","fiscal":"FY18 Q3","metric":2.64,"price":5.15,"sec":29.2,"est":false},{"label":"Q4 17","fiscal":"FY18 Q4","metric":2.91,"price":6.14,"sec":33.5,"est":false},{"label":"Q1 18","fiscal":"FY19 Q1","metric":3.21,"price":5.79,"sec":41.0,"est":false},{"label":"Q2 18","fiscal":"FY19 Q2","metric":3.12,"price":6.12,"sec":51.5,"est":false},{"label":"Q3 18","fiscal":"FY19 Q3","metric":3.18,"price":7.15,"sec":63.8,"est":false,"milestone":"2018 矿潮泡沫见顶 ($7.15)"},{"label":"Q4 18","fiscal":"FY19 Q4","metric":2.21,"price":3.34,"sec":36.2,"est":false},{"label":"Q1 19","fiscal":"FY20 Q1","metric":2.22,"price":3.19,"sec":34.5,"est":false},{"label":"Q2 19","fiscal":"FY20 Q2","metric":2.58,"price":4.22,"sec":31.0,"est":false},{"label":"Q3 19","fiscal":"FY20 Q3","metric":3.01,"price":5.03,"sec":36.4,"est":false},{"label":"Q4 19","fiscal":"FY20 Q4","metric":3.11,"price":5.91,"sec":40.2,"est":false},{"label":"Q1 20","fiscal":"FY21 Q1","metric":3.08,"price":6.59,"sec":43.5,"est":false},{"label":"Q2 20","fiscal":"FY21 Q2","metric":3.87,"price":10.61,"sec":48.0,"est":false},{"label":"Q3 20","fiscal":"FY21 Q3","metric":4.73,"price":13.53,"sec":46.8,"est":false},{"label":"Q4 20","fiscal":"FY21 Q4","metric":5.0,"price":13.0,"sec":44.0,"est":false},{"label":"Q1 21","fiscal":"FY22 Q1","metric":5.66,"price":15.01,"sec":41.5,"est":false},{"label":"Q2 21","fiscal":"FY22 Q2","metric":6.51,"price":19.5,"sec":53.0,"est":false},{"label":"Q3 21","fiscal":"FY22 Q3","metric":7.1,"price":25.57,"sec":86.0,"est":false},{"label":"Q4 21","fiscal":"FY22 Q4","metric":7.64,"price":33.38,"sec":158.4,"est":false,"milestone":"2021 Q4 估值与股价双峰 ($33.38 / 158x)"},{"label":"Q1 22","fiscal":"FY23 Q1","metric":8.29,"price":21.33,"sec":92.0,"est":false},{"label":"Q2 22","fiscal":"FY23 Q2","metric":6.7,"price":15.16,"sec":36.5,"est":false},{"label":"Q3 22","fiscal":"FY23 Q3","metric":5.93,"price":11.23,"sec":23.0,"est":false,"milestone":"2022 熊市底部 & ChatGPT 发布前夜 ($11.23)"},{"label":"Q4 22","fiscal":"FY23 Q4","metric":6.05,"price":19.54,"sec":24.5,"est":false},{"label":"Q1 23","fiscal":"FY24 Q1","metric":7.19,"price":27.75,"sec":25.2,"est":false},{"label":"Q2 23","fiscal":"FY24 Q2","metric":13.51,"price":46.73,"sec":21.8,"est":false},{"label":"Q3 23","fiscal":"FY24 Q3","metric":18.12,"price":46.77,"sec":24.0,"est":false},{"label":"Q4 23","fiscal":"FY24 Q4","metric":22.1,"price":61.53,"sec":30.5,"est":false},{"label":"Q1 24","fiscal":"FY25 Q1","metric":26.04,"price":86.4,"sec":38.2,"est":false},{"label":"Q2 24","fiscal":"FY25 Q2","metric":30.04,"price":117.02,"sec":36.8,"est":false},{"label":"Q3 24","fiscal":"FY25 Q3","metric":35.08,"price":138.0,"sec":35.5,"est":false},{"label":"Q4 24","fiscal":"FY25 Q4","metric":39.33,"price":153.13,"sec":31.2,"est":false,"milestone":"Hopper 周期高点 ($153.13)"},{"label":"Q1 25","fiscal":"FY26 Q1","metric":44.06,"price":96.6,"sec":21.5,"est":false},{"label":"Q2 25","fiscal":"FY26 Q2","metric":46.74,"price":158.0,"sec":23.6,"est":false},{"label":"Q3 25","fiscal":"FY26 Q3","metric":57.01,"price":185.0,"sec":20.5,"est":false},{"label":"Q4 25","fiscal":"FY26 Q4","metric":68.13,"price":196.0,"sec":18.9,"est":false},{"label":"Q1 26","fiscal":"FY27 Q1","metric":81.62,"price":212.0,"sec":18.4,"est":false},{"label":"Q2 26","fiscal":"FY27 Q2","metric":96.22,"price":239.24,"sec":17.5,"est":false,"milestone":"Blackwell 放量创历史新高 ($239.24)"},{"label":"Q3 26","fiscal":"FY27 Q3","metric":115.84,"price":127.53,"sec":9.0,"est":false,"milestone":"单季营收破千亿，估值压缩至 9.0x"},{"label":"Q4 26","fiscal":"FY27 Q4","metric":131.5,"price":null,"sec":null,"est":true},{"label":"Q1 27","fiscal":"FY28 Q1","metric":147.8,"price":null,"sec":null,"est":true},{"label":"Q2 27","fiscal":"FY28 Q2","metric":168.4,"price":null,"sec":null,"est":true},{"label":"Q3 27","fiscal":"FY28 Q3","metric":191.2,"price":null,"sec":null,"est":true},{"label":"Q4 27","fiscal":"FY28 Q4","metric":213.6,"price":null,"sec":null,"est":true},{"label":"Q1 28","fiscal":"FY29 Q1","metric":222.5,"price":null,"sec":null,"est":true},{"label":"Q2 28","fiscal":"FY29 Q2","metric":229.8,"price":null,"sec":null,"est":true},{"label":"Q3 28","fiscal":"FY29 Q3","metric":236.7,"price":null,"sec":null,"est":true}]};
+
+    const LANG = DASHBOARD_CONFIG.lang === 'en' ? 'en' : 'zh';
+    const I18N = {
+      zh: {
+        liveDateLabel: '当前节点',
+        actualTag: '实际业绩',
+        forecastTag: '预期 (e)',
+        forecastLong: '华尔街一致预期 (e)',
+        forecastChip: '预期增长 (e)',
+        forecastDescSuffix: '华尔街一致预期',
+        bull: '牛市',
+        bear: '熊市',
+        bullBand: '牛市阶段',
+        bearBand: '熊市阶段',
+        linearScale: '线性坐标',
+        logScale: '对数坐标',
+        bandsToggle: '牛熊背景带',
+        milestonesToggle: '关键节点',
+        play: '播放演进',
+        pause: '暂停',
+        replay: '重播',
+        bgmOff: '开启史诗配乐',
+        bgmOn: '史诗配乐已开启',
+        bgmToast: '♫ 史诗级交响配乐已开启，随牛熊周期与财务趋势实时变奏',
+        recordBtn: '生成史诗视频 (1080P)',
+        stopBtn: '停止并导出',
+        recPrefix: '录制中 1080P',
+        resetCycle: '重置为全景视图',
+        cycleHint: '点击任意周期卡片可聚焦高亮该区间，再次点击恢复全景',
+        athLabel: '历史最高点 (ATH)',
+        fromAth: '距高点',
+        basePeriod: '基准起始季度',
+        cycleBelong: '所属周期：',
+        modalTitle: '🎬 史诗级高清视频已生成',
+        decodeWarn: '当前浏览器无法直接预览该封装格式，建议切换为高兼容 WebM 格式重新录制，或下载后使用本地播放器打开。',
+        retryWebm: '改用 WebM 重新录制',
+        recordAgain: '重新录制',
+        downloadVideo: '下载高清视频',
+        toastWcMp4: (lbl) => `🎬 已开启 1080P MP4 原生硬编录制 (${lbl})，完成后自动封装预览！`,
+        toastRecStart: (fmt) => `🎬 已开启 1080P ${fmt} 录制（含动态交响配乐），完成后自动生成预览！`,
+        toastNoMp4Enc: '⚠️ 当前浏览器环境未暴露原生 MP4 编码器，请检查网络加载或切换 WebM 格式。',
+        toastNoMr: '当前浏览器不支持原生 MediaRecorder 视频导出，建议使用最新版 Chrome / Edge。',
+        toastMp4Fail: '❌ MP4 硬件封装未产出有效数据，请重试或检查浏览器硬件加速设置。',
+        toastMrFail: '❌ 当前浏览器编码器未产出有效数据，请重试或点击弹窗切换格式。',
+        videoMeta: (sec, codec) => `时长 ${sec}s · 编码 ${codec} · 已封装 1080P 画面与交响原声`,
+        cycleTitlePrefix: '历史牛熊周期总览',
+        estShort: '预期'
+      },
+      en: {
+        liveDateLabel: 'Quarter',
+        actualTag: 'Actual',
+        forecastTag: 'Est. (e)',
+        forecastLong: 'Consensus Est. (e)',
+        forecastChip: 'Forecast (e)',
+        forecastDescSuffix: 'Consensus Forecast',
+        bull: 'Bull',
+        bear: 'Bear',
+        bullBand: 'Bull Cycle',
+        bearBand: 'Bear Cycle',
+        linearScale: 'Linear',
+        logScale: 'Log Scale',
+        bandsToggle: 'Cycle Bands',
+        milestonesToggle: 'Milestones',
+        play: 'Play',
+        pause: 'Pause',
+        replay: 'Replay',
+        bgmOff: 'Symphonic BGM',
+        bgmOn: 'BGM Active',
+        bgmToast: '♫ Procedural symphonic score enabled — dynamically tracks bull/bear momentum',
+        recordBtn: 'Export Video (1080P)',
+        stopBtn: 'Stop & Export',
+        recPrefix: 'REC 1080P',
+        resetCycle: 'Reset Overview',
+        cycleHint: 'Click any cycle card to focus & highlight; click again to restore full range',
+        athLabel: 'All-Time High (ATH)',
+        fromAth: 'From ATH',
+        basePeriod: 'Base Quarter',
+        cycleBelong: 'Cycle: ',
+        modalTitle: '🎬 1080P Cinema Video Ready',
+        decodeWarn: 'This browser cannot preview this container directly. Switch to WebM or download to play locally.',
+        retryWebm: 'Retry with WebM',
+        recordAgain: 'Record Again',
+        downloadVideo: 'Download Video',
+        toastWcMp4: (lbl) => `🎬 Recording 1080P MP4 (${lbl}) — muxing automatically when finished!`,
+        toastRecStart: (fmt) => `🎬 Recording 1080P ${fmt} with live symphonic score!`,
+        toastNoMp4Enc: '⚠️ Native MP4 encoder unavailable in this browser. Check network/CDN or switch to WebM.',
+        toastNoMr: 'MediaRecorder is unsupported in this browser. Use recent Chrome or Edge.',
+        toastMp4Fail: '❌ MP4 muxer produced no output. Please retry or check hardware acceleration.',
+        toastMrFail: '❌ MediaRecorder produced empty output. Please retry or switch to WebM.',
+        videoMeta: (sec, codec) => `Duration ${sec}s · Codec ${codec} · 1080P Video + Symphonic Audio`,
+        cycleTitlePrefix: 'Bull & Bear Cycles',
+        estShort: 'Est.'
+      }
+    }[LANG];
+
+    const CFG_COMPANY = DASHBOARD_CONFIG.company || {};
+    const CFG_FIN = DASHBOARD_CONFIG.financialMetric || {};
+    const CFG_PRICE = DASHBOARD_CONFIG.priceMetric || {};
+    const CFG_SEC = DASHBOARD_CONFIG.secondaryMetric || { enabled: false };
+    const CFG_FORECAST = DASHBOARD_CONFIG.forecast || {};
+
+    const CYCLES = Array.isArray(DASHBOARD_CONFIG.cycles) ? DASHBOARD_CONFIG.cycles : [];
+    const RAW_QUARTERS = (DASHBOARD_CONFIG.points || []).map((pt, i) => {
+      const mVal = pt.metric !== undefined ? pt.metric : pt.rev;
+      const sVal = pt.sec !== undefined ? pt.sec : pt.pe;
+      const parts = String(pt.label || '').trim().split(/\s+/);
+      return {
+        label: String(pt.label || `P${i + 1}`),
+        fiscal: pt.fiscal || String(pt.label || `P${i + 1}`),
+        metric: typeof mVal === 'number' && Number.isFinite(mVal) ? mVal : 0,
+        price: typeof pt.price === 'number' && Number.isFinite(pt.price) ? pt.price : null,
+        sec: typeof sVal === 'number' && Number.isFinite(sVal) ? sVal : null,
+        est: Boolean(pt.est),
+        milestone: pt.milestone || null,
+        idx: i,
+        qPart: parts[0] || String(pt.label || ''),
+        yPart: parts.slice(1).join(' ')
+      };
+    });
+
+    const HAS_FORECAST = RAW_QUARTERS.some(q => q.est);
+    let ACTUAL_LAST_IDX = -1;
+    for (let i = RAW_QUARTERS.length - 1; i >= 0; i--) {
+      if (!RAW_QUARTERS[i].est && RAW_QUARTERS[i].price !== null) {
+        ACTUAL_LAST_IDX = i;
+        break;
+      }
+    }
+    if (ACTUAL_LAST_IDX < 0) ACTUAL_LAST_IDX = Math.max(0, RAW_QUARTERS.length - 1);
+
+    const HAS_SEC_METRIC = Boolean(
+      CFG_SEC && CFG_SEC.enabled && RAW_QUARTERS.some((q, i) => i <= ACTUAL_LAST_IDX && typeof q.sec === 'number' && Number.isFinite(q.sec))
+    );
+
+    const ATH_PRICE = RAW_QUARTERS.reduce((mx, q) => (q.price !== null && q.price > mx ? q.price : mx), 0) || 1;
+
+    RAW_QUARTERS.forEach((q, i) => {
+      const prev = i > 0 ? RAW_QUARTERS[i - 1].metric : null;
+      if (prev !== null && Math.abs(prev) > 1e-6 && ((prev > 0 && q.metric >= 0) || (prev < 0 && q.metric <= 0))) {
+        q.qoq = ((q.metric - prev) / Math.abs(prev)) * 100;
+      } else {
+        q.qoq = null;
+      }
+      const prev4 = i >= 4 ? RAW_QUARTERS[i - 4].metric : null;
+      if (prev4 !== null && Math.abs(prev4) > 1e-6 && ((prev4 > 0 && q.metric >= 0) || (prev4 < 0 && q.metric <= 0))) {
+        q.yoy = ((q.metric - prev4) / Math.abs(prev4)) * 100;
+      } else {
+        q.yoy = null;
+      }
+    });
+
+    function formatNum(val, prefix = '', suffix = '', decimals = 1) {
+      if (val === null || val === undefined || !Number.isFinite(val)) return '--';
+      const sign = val < 0 ? '-' : '';
+      return `${sign}${prefix}${Math.abs(val).toFixed(decimals)}${suffix}`;
+    }
+
+    function formatFin(val, dec = (CFG_FIN.decimals ?? 1)) {
+      return formatNum(val, CFG_FIN.prefix ?? '$', CFG_FIN.suffix ?? 'B', dec);
+    }
+
+    function formatPrice(val, dec = (CFG_PRICE.decimals ?? 2)) {
+      return formatNum(val, CFG_PRICE.currency ?? '$', '', dec);
+    }
+
+    function formatSec(val, dec = (CFG_SEC.decimals ?? 1)) {
+      return formatNum(val, CFG_SEC.prefix ?? '', CFG_SEC.suffix ?? 'x', dec);
+    }
+
+    function computeNiceScale(minVal, maxVal, targetTicks = 6, forceZero = false) {
+      let lo = forceZero ? Math.min(0, minVal) : minVal;
+      let hi = forceZero ? Math.max(0, maxVal) : maxVal;
+      if (lo === hi) {
+        const pad = Math.abs(lo) > 1e-6 ? Math.abs(lo) * 0.2 : 1;
+        lo -= pad;
+        hi += pad;
+      }
+      const rawSpan = (hi - lo) * 1.06;
+      const roughStep = rawSpan / Math.max(2, targetTicks - 1);
+      const pow10 = Math.pow(10, Math.floor(Math.log10(roughStep)));
+      const frac = roughStep / pow10;
+      let niceMult = 1;
+      if (frac <= 1.2) niceMult = 1;
+      else if (frac <= 2.2) niceMult = 2;
+      else if (frac <= 2.8) niceMult = 2.5;
+      else if (frac <= 5.5) niceMult = 5;
+      else niceMult = 10;
+
+      const step = niceMult * pow10;
+      const niceMin = forceZero && minVal >= 0 ? 0 : Math.floor(lo / step) * step;
+      const niceMax = Math.ceil((hi * (hi > 0 ? 1.03 : 0.97)) / step) * step;
+      const ticks = [];
+      for (let v = niceMin; v <= niceMax + step * 0.01; v += step) {
+        const clean = Math.abs(v) < step * 1e-6 ? 0 : Number(v.toPrecision(8));
+        ticks.push(clean);
+      }
+      return { min: niceMin, max: niceMax, ticks };
+    }
+
+    function computeLogTicks(minPos, maxPos) {
+      const lo = Math.max(0.05, minPos * 0.85);
+      const hi = Math.max(lo * 4, maxPos * 1.15);
+      const ticks = [];
+      const minExp = Math.floor(Math.log10(lo));
+      const maxExp = Math.ceil(Math.log10(hi));
+      const mults = [1, 3];
+      for (let e = minExp; e <= maxExp; e++) {
+        for (const m of mults) {
+          const val = Number((m * Math.pow(10, e)).toPrecision(4));
+          if (val >= lo * 0.75 && val <= hi * 1.02) ticks.push(val);
+        }
+      }
+      if (ticks.length < 3) {
+        return { min: lo, max: hi, ticks: [Number(lo.toPrecision(2)), Number(Math.sqrt(lo * hi).toPrecision(2)), Number(hi.toPrecision(2))] };
+      }
+      return { min: Math.min(ticks[0], lo), max: Math.max(ticks[ticks.length - 1], hi), ticks };
+    }
+
+    // Dataset Scales
+    const finValues = RAW_QUARTERS.map(q => q.metric);
+    const finMinRaw = Math.min(...finValues);
+    const finMaxRaw = Math.max(...finValues);
+    const FIN_SCALE = computeNiceScale(finMinRaw, finMaxRaw, 5, true);
+    const FIN_LOG_BASE = Math.max(1, FIN_SCALE.max);
+
+    const actPrices = RAW_QUARTERS.slice(0, ACTUAL_LAST_IDX + 1).map(q => q.price).filter(p => p !== null && p > 0);
+    const priceMinRaw = actPrices.length ? Math.min(...actPrices) : 1;
+    const priceMaxRaw = actPrices.length ? Math.max(...actPrices) : 100;
+    const PRICE_FORCE_ZERO = CFG_PRICE.zeroBased !== undefined ? Boolean(CFG_PRICE.zeroBased) : (priceMinRaw < priceMaxRaw * 0.45);
+    const PRICE_SCALE = computeNiceScale(priceMinRaw, priceMaxRaw, 6, PRICE_FORCE_ZERO);
+    const PRICE_LOG_SCALE = computeLogTicks(priceMinRaw, priceMaxRaw);
+
+    let SEC_SCALE = { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] };
+    if (HAS_SEC_METRIC) {
+      const secVals = RAW_QUARTERS.slice(0, ACTUAL_LAST_IDX + 1).map(q => q.sec).filter(v => v !== null);
+      const sMin = Math.min(...secVals);
+      const sMax = Math.max(...secVals);
+      SEC_SCALE = computeNiceScale(sMin, sMax, 7, sMin >= 0 && sMin < sMax * 0.45);
+    }
+
+    function getCycleForX(xPos) {
+      for (let i = 0; i < CYCLES.length; i++) {
+        if (xPos >= CYCLES[i].xStart && xPos <= CYCLES[i].xEnd + 0.001) return CYCLES[i];
+      }
+      if (CYCLES.length > 0) return CYCLES[CYCLES.length - 1];
+      return { id: 1, type: 'bull', name: I18N.bull, span: '', pct: '+0%', fromPrice: 0, toPrice: 0, xStart: 0, xEnd: ACTUAL_LAST_IDX + 0.5, qStart: 0, qEnd: ACTUAL_LAST_IDX, driver: '' };
+    }
+
+    function buildHighDensitySeries() {
+      const pts = [];
+      const SUB = 8;
+      function noise(seed) {
+        const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return (x - Math.floor(x)) * 2 - 1;
+      }
+
+      let knots = Array.isArray(DASHBOARD_CONFIG.knots) && DASHBOARD_CONFIG.knots.length >= 2
+        ? DASHBOARD_CONFIG.knots
+        : null;
+
+      if (!knots) {
+        knots = [];
+        for (let i = 0; i <= ACTUAL_LAST_IDX; i++) {
+          const q = RAW_QUARTERS[i];
+          if (q.price !== null) {
+            knots.push([i, q.price, q.sec !== null ? q.sec : 0]);
+          }
+        }
+      }
+      if (knots.length === 0) return pts;
+
+      function interpKnot(x) {
+        for (let k = 0; k < knots.length - 1; k++) {
+          const [x0, p0, s0] = knots[k];
+          const [x1, p1, s1] = knots[k + 1];
+          if (x >= x0 && x <= x1) {
+            const t = (x - x0) / (x1 - x0 || 1);
+            return { price: p0 + (p1 - p0) * t, sec: s0 + (s1 - s0) * t };
+          }
+        }
+        const last = knots[knots.length - 1];
+        return { price: last[1], sec: last[2] };
+      }
+
+      const maxX = knots[knots.length - 1][0];
+      const turningXs = new Set(CYCLES.map(c => c.xEnd));
+      const totalSteps = Math.max(1, Math.round(maxX * SUB));
+      for (let s = 0; s <= totalSteps; s++) {
+        const xPos = Number(Math.min(maxX, s / SUB).toFixed(3));
+        const base = interpKnot(xPos);
+        let nearTurn = false;
+        for (const tx of turningXs) {
+          if (Math.abs(xPos - tx) < 0.16) { nearTurn = true; break; }
+        }
+        const amp = nearTurn ? 0.0 : 0.036;
+        const p = Math.max(0.05, base.price * (1 + noise(s * 1.7 + 3) * amp));
+        const sec = base.sec * (1 + noise(s * 2.3 + 9) * (amp * 1.15));
+        const cyc = getCycleForX(xPos);
+        pts.push({
+          xPos,
+          qIdx: Math.min(ACTUAL_LAST_IDX, Math.floor(xPos + 0.001)),
+          price: p,
+          sec,
+          phase: cyc.type,
+          cycleId: cyc.id
+        });
+      }
+      return pts;
+    }
+
+    const LINE_SERIES = buildHighDensitySeries();
+    const MAX_ACTUAL_X = LINE_SERIES.length > 0 ? LINE_SERIES[LINE_SERIES.length - 1].xPos : (ACTUAL_LAST_IDX + 0.5);
+
+    const LOGO_CANVAS_PATHS = Array.isArray(CFG_COMPANY.logoCanvasPaths)
+      ? CFG_COMPANY.logoCanvasPaths.map(item => ({
+          type: item.type || 'path',
+          fill: item.fill || '#76b900',
+          x: item.x, y: item.y, w: item.w, h: item.h, r: item.r || 0,
+          path: item.d ? new Path2D(item.d) : null
+        }))
+      : null;
+
+    const RANGES = (Array.isArray(DASHBOARD_CONFIG.ranges) && DASHBOARD_CONFIG.ranges.length > 0)
+      ? DASHBOARD_CONFIG.ranges
+      : [{ id: 'all', label: LANG === 'en' ? 'All' : '全部周期', startIdx: 0, endIdx: Math.max(0, RAW_QUARTERS.length - 1) }];
+
+    const state = {
+      metric: 'price',
+      scale: 'linear',
+      range: RANGES[0].id,
+      selectedCycleId: null,
+      showBands: CYCLES.length > 0,
+      showMilestones: RAW_QUARTERS.some(q => Boolean(q.milestone)),
+      progress: Math.max(0, RAW_QUARTERS.length - 1),
+      isPlaying: false,
+      speed: 0.5,
+      hoverIdx: null,
+      bgmEnabled: false,
+      isRecording: false,
+      videoFormat: 'webm',
+      lastCycleId: null,
+      lastMilestoneIdx: -1
+    };
+
+    const dom = {
+      canvas: document.getElementById('mainChart'),
+      chartWrapper: document.getElementById('chartWrapper'),
+      tooltip: document.getElementById('tooltip'),
+      ttQuarter: document.getElementById('ttQuarter'),
+      ttFiscal: document.getElementById('ttFiscal'),
+      ttPhaseBadge: document.getElementById('ttPhaseBadge'),
+      ttPriceRow: document.getElementById('ttPriceRow'),
+      ttPriceLabelText: document.getElementById('ttPriceLabelText'),
+      ttSecRow: document.getElementById('ttSecRow'),
+      ttSecLabelText: document.getElementById('ttSecLabelText'),
+      ttPriceDot: document.getElementById('ttPriceDot'),
+      ttPrice: document.getElementById('ttPrice'),
+      ttPriceMeta: document.getElementById('ttPriceMeta'),
+      ttSecVal: document.getElementById('ttSecVal'),
+      ttFinLabelText: document.getElementById('ttFinLabelText'),
+      ttFinDot: document.getElementById('ttFinDot'),
+      ttFinVal: document.getElementById('ttFinVal'),
+      ttFinGrowth: document.getElementById('ttFinGrowth'),
+      ttCycleTitle: document.getElementById('ttCycleTitle'),
+      ttContextText: document.getElementById('ttContextText'),
+      timeScrubber: document.getElementById('timeScrubber'),
+      scrubberStart: document.getElementById('scrubberStart'),
+      scrubberEnd: document.getElementById('scrubberEnd'),
+      liveDateLabel: document.getElementById('liveDateLabel'),
+      liveDate: document.getElementById('liveDate'),
+      liveFinLabel: document.getElementById('liveFinLabel'),
+      liveFinVal: document.getElementById('liveFinVal'),
+      liveMetricLabel: document.getElementById('liveMetricLabel'),
+      liveMetricVal: document.getElementById('liveMetricVal'),
+      livePhaseBadge: document.getElementById('livePhaseBadge'),
+      playIcon: document.getElementById('playIcon'),
+      playText: document.getElementById('playText'),
+      btnToggleBgm: document.getElementById('btnToggleBgm'),
+      bgmText: document.getElementById('bgmText'),
+      eqMini: document.getElementById('eqMini'),
+      eqBars: Array.from(document.querySelectorAll('#eqMini .eq-bar')),
+      btnRecordVideo: document.getElementById('btnRecordVideo'),
+      recBtnIcon: document.getElementById('recBtnIcon'),
+      recBtnText: document.getElementById('recBtnText'),
+      recStatusPill: document.getElementById('recStatusPill'),
+      recStatusText: document.getElementById('recStatusText'),
+      toastMsg: document.getElementById('toastMsg'),
+      videoModal: document.getElementById('videoModal'),
+      exportedVideo: document.getElementById('exportedVideo'),
+      videoDecodeWarn: document.getElementById('videoDecodeWarn'),
+      btnDownloadVideo: document.getElementById('btnDownloadVideo'),
+      videoSpecBadge: document.getElementById('videoSpecBadge'),
+      videoMetaInfo: document.getElementById('videoMetaInfo'),
+      cycleGrid: document.getElementById('cycleGrid'),
+      btnResetCycle: document.getElementById('btnResetCycle'),
+      rangeSwitcher: document.getElementById('rangeSwitcher')
+    };
+
+    const canvas = dom.canvas;
+    const ctx = canvas.getContext('2d');
+
+    function initStaticLabels() {
+      document.getElementById('liveDateLabel').textContent = I18N.liveDateLabel;
+      document.getElementById('liveFinLabel').textContent = CFG_FIN.label || (LANG === 'en' ? 'Metric' : '财务指标');
+      document.getElementById('headerLeftTitle').textContent = CFG_FIN.title || CFG_FIN.label || 'Metric';
+      document.getElementById('headerRightTitle').textContent = CFG_PRICE.title || 'Stock Price';
+      document.getElementById('brandNameText').textContent = CFG_COMPANY.name || CFG_COMPANY.ticker || 'Stock';
+      document.getElementById('brandTickerBadge').textContent = CFG_COMPANY.ticker || 'TICKER';
+      document.getElementById('brandSubtitleText').textContent = CFG_COMPANY.subtitle || '';
+
+      document.getElementById('legendActualText').textContent = CFG_FIN.actualLegend || (LANG === 'en' ? `Actual ${CFG_FIN.label || 'Metric'}` : `实际${CFG_FIN.label || '指标'}`);
+      if (HAS_FORECAST) {
+        document.getElementById('legendForecastWrap').classList.remove('hidden');
+        document.getElementById('legendForecastText').textContent = CFG_FIN.forecastLegend || (LANG === 'en' ? 'Consensus (e)' : '预期 (e)');
+      }
+      document.getElementById('legendBullText').textContent = LANG === 'en' ? 'Bull Cycle' : '牛市阶段 (绿)';
+      document.getElementById('legendBearText').textContent = LANG === 'en' ? 'Bear Cycle' : '熊市阶段 (红)';
+
+      document.getElementById('btnMetricPriceText').innerHTML = LANG === 'en'
+        ? `${CFG_PRICE.label || 'Price'} <span class="text-[#22ff88]">Bull</span>/<span class="text-[#ff4d4f]">Bear</span>`
+        : `${CFG_PRICE.label || '股价走势'} <span class="text-[#22ff88]">牛</span>/<span class="text-[#ff4d4f]">熊</span>`;
+
+      if (HAS_SEC_METRIC) {
+        document.getElementById('btnMetricSec').classList.remove('hidden');
+        document.getElementById('btnMetricSecText').textContent = CFG_SEC.buttonLabel || CFG_SEC.label || 'Secondary';
+        document.getElementById('legendSecText').textContent = CFG_SEC.legendLabel || CFG_SEC.label || 'Secondary';
+        document.getElementById('ttSecLabelText').textContent = CFG_SEC.tooltipLabel || CFG_SEC.label || 'Secondary';
+      }
+
+      document.getElementById('btnScaleLinear').textContent = I18N.linearScale;
+      document.getElementById('btnScaleLog').textContent = I18N.logScale;
+      document.getElementById('lblBandsToggle').textContent = I18N.bandsToggle;
+      document.getElementById('lblMilestonesToggle').textContent = I18N.milestonesToggle;
+      if (CYCLES.length === 0) document.getElementById('bandsToggleWrap').classList.add('hidden');
+
+      dom.ttPriceLabelText.textContent = CFG_PRICE.tooltipLabel || CFG_PRICE.label || 'Price';
+      dom.ttFinLabelText.textContent = CFG_FIN.label || 'Metric';
+      dom.playText.textContent = I18N.play;
+      document.getElementById('replayLabel').textContent = I18N.replay;
+      dom.bgmText.textContent = I18N.bgmOff;
+      dom.recBtnText.textContent = I18N.recordBtn;
+      dom.btnResetCycle.textContent = I18N.resetCycle;
+      document.getElementById('cycleStripHint').textContent = I18N.cycleHint;
+
+      const spanYears = RAW_QUARTERS.length > 1
+        ? `${RAW_QUARTERS[0].label} – ${RAW_QUARTERS[RAW_QUARTERS.length - 1].label}${RAW_QUARTERS[RAW_QUARTERS.length - 1].est ? '(e)' : ''}`
+        : '';
+      document.getElementById('cycleStripTitle').textContent = `${I18N.cycleTitlePrefix}${spanYears ? ` (${spanYears})` : ''}`;
+      const cols = Math.min(8, Math.max(2, CYCLES.length || 4));
+      document.documentElement.style.setProperty('--cycle-cols', String(cols));
+
+      document.getElementById('modalTitle').textContent = I18N.modalTitle;
+      document.getElementById('decodeWarnText').textContent = I18N.decodeWarn;
+      document.getElementById('btnRetryWebm').textContent = I18N.retryWebm;
+      document.getElementById('btnRecordAgainText').textContent = I18N.recordAgain;
+      document.getElementById('btnDownloadText').textContent = I18N.downloadVideo;
+
+      dom.rangeSwitcher.innerHTML = '';
+      RANGES.forEach((r, idx) => {
+        const btn = document.createElement('button');
+        btn.dataset.range = r.id;
+        btn.className = `range-btn ctrl-btn px-2.5 py-1.5 rounded-lg cursor-pointer ${idx === 0 ? 'active' : 'text-zinc-400 hover:text-zinc-200'}`;
+        btn.textContent = r.label;
+        btn.addEventListener('click', () => {
+          stopAnimation();
+          state.selectedCycleId = null;
+          dom.btnResetCycle.classList.add('hidden');
+          dom.rangeSwitcher.querySelectorAll('.range-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-zinc-400'); });
+          btn.classList.add('active');
+          btn.classList.remove('text-zinc-400');
+          state.range = r.id;
+          state.progress = getRangeBounds().end;
+          renderCycleCards();
+          syncLiveTelemetry();
+          render();
+        });
+        dom.rangeSwitcher.appendChild(btn);
+      });
+    }
+
+    let liveDpr = 1;
+    let canvasRect = null;
+    let layout = { width: 800, height: 420, padLeft: 58, padRight: 92, padTop: 32, padBottom: 56, plotW: 650, plotH: 332 };
+
+    function getRangeBounds() {
+      const maxIdx = Math.max(0, RAW_QUARTERS.length - 1);
+      if (state.selectedCycleId !== null) {
+        const cyc = CYCLES.find(c => c.id === state.selectedCycleId);
+        if (cyc) {
+          return {
+            start: Math.max(0, cyc.qStart - 1),
+            end: Math.min(maxIdx, cyc.qEnd + 1)
+          };
+        }
+      }
+      const rObj = RANGES.find(r => r.id === state.range) || RANGES[0];
+      return {
+        start: Math.max(0, Math.min(maxIdx, rObj.startIdx || 0)),
+        end: Math.max(0, Math.min(maxIdx, rObj.endIdx !== undefined ? rObj.endIdx : maxIdx))
+      };
+    }
+
+    function updateCanvasRect() {
+      canvasRect = canvas.getBoundingClientRect();
+    }
+
+    function resizeCanvas() {
+      const rect = dom.chartWrapper.getBoundingClientRect();
+      const w = Math.max(300, Math.floor(rect.width));
+      const h = Math.max(320, Math.floor(rect.height));
+      liveDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.round(w * liveDpr);
+      canvas.height = Math.round(h * liveDpr);
+      ctx.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
+
+      const isCompact = w < 640;
+      const padLeft = isCompact ? 50 : 64;
+      const padRight = isCompact ? 78 : 96;
+      const padTop = 32;
+      const padBottom = 56;
+
+      layout = {
+        width: w, height: h, padLeft, padRight, padTop, padBottom,
+        plotW: Math.max(100, w - padLeft - padRight),
+        plotH: Math.max(120, h - padTop - padBottom)
+      };
+
+      updateCanvasRect();
+      render();
+    }
+
+    function xForContinuous(xVal, start, end, lay = layout) {
+      const count = Math.max(1, end - start + 1);
+      const step = lay.plotW / count;
+      return lay.padLeft + (xVal - start + 0.5) * step;
+    }
+
+    function yForFin(val, lay = layout) {
+      const span = FIN_SCALE.max - FIN_SCALE.min || 1;
+      const ratio = Math.max(0, Math.min(1, (val - FIN_SCALE.min) / span));
+      return lay.padTop + lay.plotH * (1 - ratio);
+    }
+
+    function yForLeftMetric(val, lay = layout) {
+      if (state.metric === 'sec' && HAS_SEC_METRIC) {
+        const span = SEC_SCALE.max - SEC_SCALE.min || 1;
+        const ratio = Math.max(0, Math.min(1, (val - SEC_SCALE.min) / span));
+        return lay.padTop + lay.plotH * (1 - ratio);
+      }
+      if (state.scale === 'log') {
+        const loLog = Math.log10(PRICE_LOG_SCALE.min);
+        const hiLog = Math.log10(PRICE_LOG_SCALE.max);
+        const span = hiLog - loLog || 1;
+        const clamped = Math.max(PRICE_LOG_SCALE.min, Math.min(PRICE_LOG_SCALE.max, val));
+        const ratio = (Math.log10(clamped) - loLog) / span;
+        return lay.padTop + lay.plotH * (1 - ratio);
+      }
+      const span = PRICE_SCALE.max - PRICE_SCALE.min || 1;
+      const ratio = Math.max(0, Math.min(1, (val - PRICE_SCALE.min) / span));
+      return lay.padTop + lay.plotH * (1 - ratio);
+    }
+
+    function drawRoundedBar(targetCtx, x, y, w, h, r, isNeg = false) {
+      if (h <= 0.2) return;
+      const radius = Math.min(r, w * 0.5, h);
+      targetCtx.beginPath();
+      if (!isNeg) {
+        targetCtx.moveTo(x, y + h);
+        targetCtx.lineTo(x, y + radius);
+        targetCtx.quadraticCurveTo(x, y, x + radius, y);
+        targetCtx.lineTo(x + w - radius, y);
+        targetCtx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        targetCtx.lineTo(x + w, y + h);
+      } else {
+        targetCtx.moveTo(x, y);
+        targetCtx.lineTo(x + w, y);
+        targetCtx.lineTo(x + w, y + h - radius);
+        targetCtx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        targetCtx.lineTo(x + radius, y + h);
+        targetCtx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      }
+      targetCtx.closePath();
+    }
+
+    function drawPillBadge(targetCtx, x, y, text, bgColor, textColor, borderColor = null, scale = 1) {
+      const fontSize = Math.round(11 * scale);
+      targetCtx.font = `700 ${fontSize}px "JetBrains Mono", "Inter", sans-serif`;
+      const textW = targetCtx.measureText(text).width;
+      const padX = Math.round(7 * scale);
+      const pillW = textW + padX * 2;
+      const pillH = Math.round(22 * scale);
+      const ry = y - pillH * 0.5;
+
+      targetCtx.beginPath();
+      targetCtx.roundRect(x, ry, pillW, pillH, Math.round(6 * scale));
+      targetCtx.fillStyle = bgColor;
+      targetCtx.fill();
+      if (borderColor) {
+        targetCtx.strokeStyle = borderColor;
+        targetCtx.lineWidth = Math.max(1, scale);
+        targetCtx.stroke();
+      }
+      targetCtx.fillStyle = textColor;
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(text, x + padX, y + 0.5);
+    }
+
+    class ChartLayerCache {
+      constructor(fontScale = 1) {
+        this.fontScale = fontScale;
+        this.key = '';
+        this.axesCanvas = document.createElement('canvas');
+        this.axesCtx = this.axesCanvas.getContext('2d');
+        this.lineCanvas = document.createElement('canvas');
+        this.lineCtx = this.lineCanvas.getContext('2d');
+        this.idleCanvas = document.createElement('canvas');
+        this.idleCtx = this.idleCanvas.getContext('2d');
+        this.idleKey = '';
+        this.pts = [];
+        this.bars = [];
+        this.barW = 10;
+        this.zeroY = 0;
+        this.dotSprites = {};
+        this.hoverSprites = {};
+        this._spriteScaleKey = '';
+      }
+
+      _ensureSprites(dpr) {
+        const sk = `${this.fontScale}@${dpr}`;
+        if (this._spriteScaleKey === sk) return;
+        this._spriteScaleKey = sk;
+        const colors = { bull: '#22ff88', bear: '#ff4d4f', sec: '#fbbf24' };
+        const endLogical = Math.ceil(44 * this.fontScale);
+        const hovLogical = 46;
+
+        for (const [k, col] of Object.entries(colors)) {
+          const c1 = document.createElement('canvas');
+          c1.width = Math.round(endLogical * dpr);
+          c1.height = Math.round(endLogical * dpr);
+          const x1 = c1.getContext('2d');
+          x1.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const mid1 = endLogical * 0.5;
+          x1.beginPath();
+          x1.arc(mid1, mid1, 4 * this.fontScale, 0, Math.PI * 2);
+          x1.fillStyle = col;
+          x1.shadowColor = col;
+          x1.shadowBlur = 14 * this.fontScale;
+          x1.fill();
+          x1.shadowBlur = 0;
+          x1.strokeStyle = '#0a0c0e';
+          x1.lineWidth = 1.5 * this.fontScale;
+          x1.stroke();
+          this.dotSprites[k] = { canvas: c1, half: mid1, size: endLogical };
+
+          const c2 = document.createElement('canvas');
+          c2.width = Math.round(hovLogical * dpr);
+          c2.height = Math.round(hovLogical * dpr);
+          const x2 = c2.getContext('2d');
+          x2.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const mid2 = hovLogical * 0.5;
+          x2.beginPath();
+          x2.arc(mid2, mid2, 5.5, 0, Math.PI * 2);
+          x2.fillStyle = col;
+          x2.shadowColor = col;
+          x2.shadowBlur = 14;
+          x2.fill();
+          x2.shadowBlur = 0;
+          x2.strokeStyle = '#0a0c0e';
+          x2.lineWidth = 2;
+          x2.stroke();
+          this.hoverSprites[k] = { canvas: c2, half: mid2, size: hovLogical };
+        }
+      }
+
+      ensure(lay, dpr, start, end) {
+        this._ensureSprites(dpr);
+        const nextKey = `${lay.width}x${lay.height}@${dpr}|${state.metric}|${state.scale}|${start}-${end}|${this.fontScale}`;
+        if (this.key === nextKey) return;
+        this.key = nextKey;
+        this.idleKey = '';
+
+        const bw = Math.round(lay.width * dpr);
+        const bh = Math.round(lay.height * dpr);
+        const fs = this.fontScale;
+        const { width, height, padLeft, padTop, plotW, plotH } = lay;
+        const baseY = padTop + plotH;
+        const count = Math.max(1, end - start + 1);
+        const step = plotW / count;
+        this.barW = Math.max(3 * fs, Math.min(28 * fs, step * 0.7));
+        this.zeroY = yForFin(0, lay);
+
+        this.axesCanvas.width = bw;
+        this.axesCanvas.height = bh;
+        const ac = this.axesCtx;
+        ac.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ac.clearRect(0, 0, width, height);
+
+        ac.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ac.lineWidth = Math.max(1, fs * 0.85);
+
+        const leftTicks = (state.metric === 'sec' && HAS_SEC_METRIC)
+          ? SEC_SCALE.ticks
+          : (state.scale === 'log' ? PRICE_LOG_SCALE.ticks : PRICE_SCALE.ticks);
+
+        ac.font = `500 ${Math.round(11 * fs)}px "JetBrains Mono", "Inter", sans-serif`;
+        ac.fillStyle = '#8b949e';
+        ac.textAlign = 'right';
+        ac.textBaseline = 'middle';
+
+        ac.beginPath();
+        for (let t = 0; t < leftTicks.length; t++) {
+          const val = leftTicks[t];
+          const y = Math.round(yForLeftMetric(val, lay)) + 0.5;
+          ac.moveTo(padLeft, y);
+          ac.lineTo(padLeft + plotW, y);
+          const lbl = (state.metric === 'sec' && HAS_SEC_METRIC)
+            ? formatSec(val, Number.isInteger(val) ? 0 : 1)
+            : formatPrice(val, Number.isInteger(val) ? 0 : 1);
+          ac.fillText(lbl, padLeft - 10 * fs, y);
+        }
+        ac.stroke();
+
+        // Zero baseline for financial metric if dataset contains negative values
+        if (FIN_SCALE.min < 0) {
+          const zy = Math.round(this.zeroY) + 0.5;
+          ac.save();
+          ac.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ac.lineWidth = Math.max(1, fs);
+          ac.beginPath();
+          ac.moveTo(padLeft, zy);
+          ac.lineTo(padLeft + plotW, zy);
+          ac.stroke();
+          ac.restore();
+        }
+
+        ac.textAlign = 'left';
+        const finTicks = FIN_SCALE.ticks;
+        for (let t = 0; t < finTicks.length; t++) {
+          const val = finTicks[t];
+          const y = Math.round(yForFin(val, lay)) + 0.5;
+          const lbl = formatFin(val, Number.isInteger(val) ? 0 : 1);
+          ac.fillText(lbl, padLeft + plotW + 10 * fs, y);
+        }
+
+        const labelStep = count > 30 ? 3 : (count > 16 ? 2 : 1);
+        const mainXFont = `500 ${Math.round(11 * fs)}px "Inter", sans-serif`;
+        const estXFont = `500 ${Math.round(10 * fs)}px "Inter", sans-serif`;
+        ac.font = mainXFont;
+        ac.textAlign = 'center';
+        ac.textBaseline = 'top';
+
+        for (let i = start; i <= end; i++) {
+          if ((i - start) % labelStep !== 0 && i !== end) continue;
+          if (i === end && (i - start) % labelStep !== 0 && (end - start) % labelStep < labelStep * 0.5) continue;
+
+          const q = RAW_QUARTERS[i];
+          const cx = xForContinuous(i, start, end, lay);
+          ac.fillStyle = q.est ? '#7da68d' : '#8b949e';
+          ac.fillText(q.qPart, cx, baseY + 10 * fs);
+          if (q.yPart) ac.fillText(q.yPart, cx, baseY + 24 * fs);
+          if (q.est) {
+            ac.font = estXFont;
+            ac.fillStyle = '#5c856d';
+            ac.fillText('(e)', cx, baseY + 37 * fs);
+            ac.font = mainXFont;
+          }
+        }
+
+        this.bars = new Array(RAW_QUARTERS.length);
+        for (let i = start; i <= end; i++) {
+          const q = RAW_QUARTERS[i];
+          const cx = xForContinuous(i, start, end, lay);
+          const x = cx - this.barW * 0.5;
+          const valY = yForFin(q.metric, lay);
+          const isNeg = q.metric < 0;
+          const fullH = Math.abs(valY - this.zeroY);
+
+          let normalGrad = null;
+          let hoverGrad = null;
+          if (!q.est) {
+            if (!isNeg) {
+              normalGrad = ac.createLinearGradient(0, valY, 0, this.zeroY);
+              normalGrad.addColorStop(0, 'rgba(22, 163, 74, 0.74)');
+              normalGrad.addColorStop(1, 'rgba(21, 128, 61, 0.52)');
+              hoverGrad = ac.createLinearGradient(0, valY, 0, this.zeroY);
+              hoverGrad.addColorStop(0, 'rgba(34, 197, 94, 0.92)');
+              hoverGrad.addColorStop(1, 'rgba(21, 128, 61, 0.78)');
+            } else {
+              normalGrad = ac.createLinearGradient(0, this.zeroY, 0, valY);
+              normalGrad.addColorStop(0, 'rgba(244, 63, 94, 0.48)');
+              normalGrad.addColorStop(1, 'rgba(225, 29, 72, 0.78)');
+              hoverGrad = ac.createLinearGradient(0, this.zeroY, 0, valY);
+              hoverGrad.addColorStop(0, 'rgba(251, 113, 133, 0.75)');
+              hoverGrad.addColorStop(1, 'rgba(244, 63, 94, 0.95)');
+            }
+          }
+          this.bars[i] = { cx, x, isNeg, fullH, normalGrad, hoverGrad };
+        }
+
+        this.pts = [];
+        for (let k = 0; k < LINE_SERIES.length; k++) {
+          const pt = LINE_SERIES[k];
+          if (pt.xPos < start - 0.5) continue;
+          if (pt.xPos > end + 0.5) break;
+          const val = (state.metric === 'sec' && HAS_SEC_METRIC) ? pt.sec : pt.price;
+          this.pts.push({
+            xPos: pt.xPos,
+            px: xForContinuous(pt.xPos, start, end, lay),
+            py: yForLeftMetric(val, lay),
+            val,
+            phase: pt.phase
+          });
+        }
+
+        this.lineCanvas.width = bw;
+        this.lineCanvas.height = bh;
+        const lc = this.lineCtx;
+        lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lc.clearRect(0, 0, width, height);
+
+        if (this.pts.length > 1) {
+          if (state.metric === 'sec' && HAS_SEC_METRIC) {
+            lc.save();
+            lc.lineJoin = 'round';
+            lc.lineCap = 'round';
+            lc.beginPath();
+            for (let i = 0; i < this.pts.length; i++) {
+              const p = this.pts[i];
+              if (i === 0) lc.moveTo(p.px, p.py);
+              else lc.lineTo(p.px, p.py);
+            }
+            lc.strokeStyle = '#0a0c0e';
+            lc.lineWidth = 4.8 * fs;
+            lc.stroke();
+            lc.strokeStyle = '#fbbf24';
+            lc.lineWidth = 2.4 * fs;
+            lc.shadowColor = 'rgba(251, 191, 36, 0.55)';
+            lc.shadowBlur = 10 * fs;
+            lc.stroke();
+            lc.restore();
+          } else {
+            lc.save();
+            lc.lineJoin = 'round';
+            lc.lineCap = 'round';
+            lc.beginPath();
+            for (let i = 0; i < this.pts.length; i++) {
+              const p = this.pts[i];
+              if (i === 0) lc.moveTo(p.px, p.py);
+              else lc.lineTo(p.px, p.py);
+            }
+            lc.strokeStyle = '#0a0c0e';
+            lc.lineWidth = 5.2 * fs;
+            lc.stroke();
+            lc.restore();
+
+            let segStart = 0;
+            for (let i = 1; i <= this.pts.length; i++) {
+              const isEnd = i === this.pts.length;
+              const phaseChanged = !isEnd && this.pts[i].phase !== this.pts[segStart].phase;
+              if (isEnd || phaseChanged) {
+                const phase = this.pts[segStart].phase;
+                const endIdx = isEnd ? i - 1 : i;
+                const color = phase === 'bull' ? '#22ff88' : '#ff4d4f';
+                const glow = phase === 'bull' ? 'rgba(34, 255, 136, 0.48)' : 'rgba(255, 77, 79, 0.52)';
+
+                lc.save();
+                lc.lineJoin = 'round';
+                lc.lineCap = 'round';
+                lc.beginPath();
+                for (let j = segStart; j <= endIdx; j++) {
+                  const pt = this.pts[j];
+                  if (j === segStart) lc.moveTo(pt.px, pt.py);
+                  else lc.lineTo(pt.px, pt.py);
+                }
+                lc.strokeStyle = color;
+                lc.lineWidth = 2.5 * fs;
+                lc.shadowColor = glow;
+                lc.shadowBlur = 10 * fs;
+                lc.stroke();
+                lc.restore();
+
+                segStart = i;
+              }
+            }
+
+            lc.save();
+            for (let i = 1; i < this.pts.length - 1; i++) {
+              if (this.pts[i].phase !== this.pts[i - 1].phase) {
+                const tp = this.pts[i];
+                const isPeak = tp.phase === 'bear';
+                lc.beginPath();
+                lc.arc(tp.px, tp.py, 3.2 * fs, 0, Math.PI * 2);
+                lc.fillStyle = isPeak ? '#ff4d4f' : '#22ff88';
+                lc.fill();
+                lc.strokeStyle = '#0a0c0e';
+                lc.lineWidth = 1.5 * fs;
+                lc.stroke();
+              }
+            }
+            lc.restore();
+          }
+        }
+      }
+
+      findEndpoint(lineLimit) {
+        const pts = this.pts;
+        const n = pts.length;
+        if (n === 0 || lineLimit < pts[0].xPos) return null;
+        if (lineLimit >= pts[n - 1].xPos) {
+          const last = pts[n - 1];
+          return { px: last.px, py: last.py, val: last.val, phase: last.phase, idx: n - 1, isFull: true };
+        }
+        let lo = 0, hi = n - 1;
+        while (lo + 1 < hi) {
+          const mid = (lo + hi) >> 1;
+          if (pts[mid].xPos <= lineLimit) lo = mid;
+          else hi = mid;
+        }
+        const p0 = pts[lo], p1 = pts[hi];
+        const span = p1.xPos - p0.xPos;
+        const t = span > 0 ? (lineLimit - p0.xPos) / span : 0;
+        return {
+          px: p0.px + (p1.px - p0.px) * t,
+          py: p0.py + (p1.py - p0.py) * t,
+          val: p0.val + (p1.val - p0.val) * t,
+          phase: p0.phase,
+          idx: lo,
+          isFull: false
+        };
+      }
+    }
+
+    const liveCache = new ChartLayerCache(1);
+    const exportCache = new ChartLayerCache(1.45);
+
+    function renderBaseChart(targetCtx, lay, dpr, cache, start, end) {
+      const fs = cache.fontScale;
+      const { width, height, padLeft, padTop, plotH } = lay;
+      const baseY = padTop + plotH;
+      const barW = cache.barW;
+      const visibleProgress = Math.max(start, Math.min(end, state.progress));
+
+      if (state.metric === 'price' && state.showBands) {
+        targetCtx.font = `700 ${Math.round(10 * fs)}px "JetBrains Mono", "Inter", sans-serif`;
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'bottom';
+        for (let i = 0; i < CYCLES.length; i++) {
+          const c = CYCLES[i];
+          const x0 = Math.max(start - 0.5, c.xStart);
+          const x1 = Math.min(end + 0.5, Math.min(visibleProgress + 0.5, c.xEnd));
+          if (x1 <= x0) continue;
+          const px0 = xForContinuous(x0, start, end, lay);
+          const px1 = xForContinuous(x1, start, end, lay);
+          const bandW = px1 - px0;
+          if (bandW < 2) continue;
+
+          const isSelected = state.selectedCycleId === c.id;
+          const isBull = c.type === 'bull';
+          targetCtx.fillStyle = isBull
+            ? (isSelected ? 'rgba(34, 255, 136, 0.11)' : 'rgba(34, 255, 136, 0.045)')
+            : (isSelected ? 'rgba(255, 77, 79, 0.13)' : 'rgba(255, 77, 79, 0.055)');
+          targetCtx.fillRect(px0, padTop, bandW, plotH);
+          if (bandW >= 28 * fs) {
+            targetCtx.fillStyle = isBull ? 'rgba(52, 211, 153, 0.88)' : 'rgba(255, 77, 79, 0.92)';
+            targetCtx.fillText(c.pct, px0 + bandW * 0.5, padTop - 6 * fs);
+          }
+        }
+      }
+
+      targetCtx.drawImage(cache.axesCanvas, 0, 0, width, height);
+
+      let latestActualShown = null;
+      let latestForecastShown = null;
+      const barRadius = 3 * fs;
+      const forecastStrokeW = Math.max(1, fs * 0.9);
+
+      for (let i = start; i <= end; i++) {
+        if (i > visibleProgress + 0.01) break;
+        const q = RAW_QUARTERS[i];
+        const b = cache.bars[i];
+        if (!b) continue;
+        const reveal = Math.min(1, Math.max(0, visibleProgress - i + 1));
+        const h = b.fullH * reveal;
+        const y = b.isNeg ? cache.zeroY : (cache.zeroY - h);
+
+        drawRoundedBar(targetCtx, b.x, y, barW, h, barRadius, b.isNeg);
+        if (!q.est) {
+          latestActualShown = q;
+          targetCtx.fillStyle = b.normalGrad;
+          targetCtx.fill();
+        } else {
+          latestForecastShown = q;
+          targetCtx.fillStyle = 'rgba(54, 98, 72, 0.5)';
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(94, 161, 122, 0.75)';
+          targetCtx.lineWidth = forecastStrokeW;
+          targetCtx.stroke();
+        }
+      }
+
+      if (HAS_FORECAST && ACTUAL_LAST_IDX >= start && ACTUAL_LAST_IDX < end && visibleProgress >= ACTUAL_LAST_IDX) {
+        const divX = Math.round(xForContinuous(ACTUAL_LAST_IDX + 0.5, start, end, lay)) + 0.5;
+        targetCtx.save();
+        targetCtx.setLineDash([4 * fs, 4 * fs]);
+        targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+        targetCtx.lineWidth = 1.2 * fs;
+        targetCtx.beginPath();
+        targetCtx.moveTo(divX, padTop);
+        targetCtx.lineTo(divX, baseY);
+        targetCtx.stroke();
+
+        targetCtx.setLineDash([]);
+        targetCtx.font = `600 ${Math.round(10 * fs)}px "Inter", sans-serif`;
+        targetCtx.textBaseline = 'alphabetic';
+        targetCtx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        targetCtx.textAlign = 'right';
+        targetCtx.fillText(I18N.actualTag, divX - 7 * fs, padTop + 13 * fs);
+        targetCtx.textAlign = 'left';
+        targetCtx.fillStyle = 'rgba(134, 197, 160, 0.85)';
+        targetCtx.fillText(I18N.forecastTag, divX + 7 * fs, padTop + 13 * fs);
+        targetCtx.restore();
+      }
+
+      const lineLimit = Math.min(visibleProgress + 0.5, MAX_ACTUAL_X);
+      const endPt = cache.findEndpoint(lineLimit);
+
+      if (endPt && cache.pts.length > 1) {
+        if (endPt.isFull) {
+          targetCtx.drawImage(cache.lineCanvas, 0, 0, width, height);
+        } else {
+          const tipMargin = 14 * fs;
+          const clipLeft = Math.max(0, padLeft - 10 * fs);
+          const safeRight = Math.max(clipLeft, endPt.px - tipMargin);
+
+          if (safeRight > clipLeft + 0.5) {
+            targetCtx.save();
+            targetCtx.beginPath();
+            targetCtx.rect(clipLeft, 0, safeRight - clipLeft, height);
+            targetCtx.clip();
+            targetCtx.drawImage(cache.lineCanvas, 0, 0, width, height);
+            targetCtx.restore();
+          }
+
+          let tipStartIdx = endPt.idx;
+          while (tipStartIdx > 0 && cache.pts[tipStartIdx].px > safeRight - 2 * fs) tipStartIdx--;
+
+          const tipColor = (state.metric === 'sec' && HAS_SEC_METRIC)
+            ? '#fbbf24'
+            : (endPt.phase === 'bull' ? '#22ff88' : '#ff4d4f');
+
+          targetCtx.save();
+          targetCtx.beginPath();
+          targetCtx.rect(safeRight, 0, Math.max(2, endPt.px - safeRight + 3 * fs), height);
+          targetCtx.clip();
+          targetCtx.lineJoin = 'round';
+          targetCtx.lineCap = 'round';
+
+          targetCtx.beginPath();
+          for (let j = tipStartIdx; j <= endPt.idx; j++) {
+            const p = cache.pts[j];
+            if (j === tipStartIdx) targetCtx.moveTo(p.px, p.py);
+            else targetCtx.lineTo(p.px, p.py);
+          }
+          targetCtx.lineTo(endPt.px, endPt.py);
+
+          targetCtx.strokeStyle = '#0a0c0e';
+          targetCtx.lineWidth = (state.metric === 'sec' ? 4.8 : 5.2) * fs;
+          targetCtx.stroke();
+
+          targetCtx.globalAlpha = 0.22;
+          targetCtx.strokeStyle = tipColor;
+          targetCtx.lineWidth = 8.5 * fs;
+          targetCtx.stroke();
+
+          targetCtx.globalAlpha = 1;
+          targetCtx.lineWidth = (state.metric === 'sec' ? 2.4 : 2.5) * fs;
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+
+        const spriteKey = (state.metric === 'sec' && HAS_SEC_METRIC) ? 'sec' : (endPt.phase === 'bull' ? 'bull' : 'bear');
+        if (state.isPlaying || state.isRecording) {
+          const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+          targetCtx.beginPath();
+          targetCtx.arc(endPt.px, endPt.py, (6 + pulse * 6.5) * fs, 0, Math.PI * 2);
+          targetCtx.fillStyle = spriteKey === 'sec'
+            ? `rgba(251, 191, 36, ${0.3 - pulse * 0.2})`
+            : (spriteKey === 'bull'
+              ? `rgba(34, 255, 136, ${0.32 - pulse * 0.22})`
+              : `rgba(255, 77, 79, ${0.34 - pulse * 0.22})`);
+          targetCtx.fill();
+        }
+
+        const sp = cache.dotSprites[spriteKey];
+        targetCtx.drawImage(sp.canvas, endPt.px - sp.half, endPt.py - sp.half, sp.size, sp.size);
+      }
+
+      if (state.showMilestones) {
+        const maxM = Math.min(end, ACTUAL_LAST_IDX, Math.floor(visibleProgress));
+        targetCtx.lineWidth = Math.max(1, fs);
+        for (let i = start; i <= maxM; i++) {
+          const q = RAW_QUARTERS[i];
+          if (!q.milestone || !cache.bars[i]) continue;
+          const cx = cache.bars[i].cx;
+          const val = (state.metric === 'sec' && HAS_SEC_METRIC) ? (q.sec ?? 0) : (q.price ?? 0);
+          const cy = yForLeftMetric(val, lay);
+
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, 6.5 * fs, 0, Math.PI * 2);
+          targetCtx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          targetCtx.stroke();
+
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, 2.2 * fs, 0, Math.PI * 2);
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fill();
+        }
+      }
+
+      const pillX = padLeft + lay.plotW + 8 * fs;
+      if (latestForecastShown) {
+        const yProj = Math.max(padTop + 12 * fs, Math.min(baseY - 12 * fs, yForFin(latestForecastShown.metric, lay)));
+        drawPillBadge(targetCtx, pillX, yProj, formatFin(latestForecastShown.metric), 'rgba(54, 98, 72, 0.92)', '#e2f5e9', '#5ea17a', fs);
+      }
+
+      let yActPill = null;
+      if (latestActualShown) {
+        yActPill = Math.max(padTop + 12 * fs, Math.min(baseY - 12 * fs, yForFin(latestActualShown.metric, lay)));
+        const actBg = latestActualShown.metric < 0 ? '#e11d48' : '#16a34a';
+        drawPillBadge(targetCtx, pillX, yActPill, formatFin(latestActualShown.metric), actBg, '#ffffff', null, fs);
+      }
+
+      if (endPt) {
+        const labelText = (state.metric === 'sec' && HAS_SEC_METRIC)
+          ? formatSec(endPt.val)
+          : formatPrice(endPt.val);
+        let yLinePill = Math.max(padTop + 12 * fs, Math.min(baseY - 12 * fs, endPt.py));
+
+        if (yActPill !== null && Math.abs(yLinePill - yActPill) < 25 * fs) {
+          yLinePill = yLinePill < yActPill ? yActPill - 26 * fs : yActPill + 26 * fs;
+        }
+
+        if (state.metric === 'sec' && HAS_SEC_METRIC) {
+          drawPillBadge(targetCtx, pillX, yLinePill, labelText, '#fbbf24', '#0a0c0e', null, fs);
+        } else if (endPt.phase === 'bull') {
+          drawPillBadge(targetCtx, pillX, yLinePill, labelText, '#22ff88', '#062111', null, fs);
+        } else {
+          drawPillBadge(targetCtx, pillX, yLinePill, labelText, '#ff4d4f', '#ffffff', null, fs);
+        }
+      }
+    }
+
+    function render() {
+      const { start, end } = getRangeBounds();
+      liveCache.ensure(layout, liveDpr, start, end);
+      const { width, height, padTop, plotH } = layout;
+      const baseY = padTop + plotH;
+
+      if (!state.isPlaying && !state.isRecording) {
+        const wantIdleKey = `${liveCache.key}|p:${state.progress.toFixed(3)}|b:${state.showBands ? 1 : 0}|m:${state.showMilestones ? 1 : 0}|c:${state.selectedCycleId}`;
+        if (liveCache.idleKey !== wantIdleKey) {
+          const bw = Math.round(width * liveDpr);
+          const bh = Math.round(height * liveDpr);
+          if (liveCache.idleCanvas.width !== bw || liveCache.idleCanvas.height !== bh) {
+            liveCache.idleCanvas.width = bw;
+            liveCache.idleCanvas.height = bh;
+          }
+          const ic = liveCache.idleCtx;
+          ic.setTransform(liveDpr, 0, 0, liveDpr, 0, 0);
+          ic.clearRect(0, 0, width, height);
+          renderBaseChart(ic, layout, liveDpr, liveCache, start, end);
+          liveCache.idleKey = wantIdleKey;
+        }
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(liveCache.idleCanvas, 0, 0, width, height);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+        renderBaseChart(ctx, layout, liveDpr, liveCache, start, end);
+      }
+
+      const visibleProgress = Math.max(start, Math.min(end, state.progress));
+      if (state.hoverIdx !== null && state.hoverIdx >= start && state.hoverIdx <= end && state.hoverIdx <= visibleProgress + 0.01) {
+        const hi = state.hoverIdx;
+        const q = RAW_QUARTERS[hi];
+        const b = liveCache.bars[hi];
+        if (!b) return;
+        const reveal = Math.min(1, Math.max(0, visibleProgress - hi + 1));
+        const h = b.fullH * reveal;
+        const y = b.isNeg ? liveCache.zeroY : (liveCache.zeroY - h);
+
+        drawRoundedBar(ctx, b.x, y, liveCache.barW, h, 3, b.isNeg);
+        if (!q.est) {
+          ctx.fillStyle = b.hoverGrad;
+          ctx.fill();
+          ctx.strokeStyle = b.isNeg ? 'rgba(251, 113, 133, 0.85)' : 'rgba(74, 222, 128, 0.8)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(74, 134, 98, 0.78)';
+          ctx.fill();
+          ctx.strokeStyle = '#72c494';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        const cx = Math.round(b.cx) + 0.5;
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, padTop);
+        ctx.lineTo(cx, baseY);
+        ctx.stroke();
+        ctx.restore();
+
+        if (!q.est && q.price !== null) {
+          const val = (state.metric === 'sec' && HAS_SEC_METRIC) ? (q.sec ?? 0) : q.price;
+          const cy = yForLeftMetric(val, layout);
+          const cyc = getCycleForX(hi);
+          const sk = (state.metric === 'sec' && HAS_SEC_METRIC) ? 'sec' : (cyc.type === 'bull' ? 'bull' : 'bear');
+          const sp = liveCache.hoverSprites[sk];
+          ctx.drawImage(sp.canvas, cx - sp.half, cy - sp.half, sp.size, sp.size);
+        }
+      }
+    }
+
+    let lastTooltipIdx = -1, lastTooltipMetric = '', cachedTooltipHeight = 220;
+    let pointerRafPending = false, pendingClientX = 0, pendingClientY = 0;
+
+    function hideTooltip() {
+      if (state.hoverIdx !== null) {
+        state.hoverIdx = null;
+        render();
+      }
+      dom.tooltip.style.opacity = '0';
+    }
+
+    function updateTooltipDOM(idx) {
+      if (lastTooltipIdx === idx && lastTooltipMetric === state.metric) return;
+      lastTooltipIdx = idx;
+      lastTooltipMetric = state.metric;
+
+      const q = RAW_QUARTERS[idx];
+      if (!q) return;
+
+      const cyc = getCycleForX(Math.min(idx, ACTUAL_LAST_IDX));
+      const isBull = cyc.type === 'bull';
+
+      dom.ttQuarter.textContent = `${q.label}${q.est ? ` (${I18N.estShort})` : ''}`;
+      dom.ttFiscal.textContent = `${q.fiscal} · ${q.est ? I18N.forecastDescSuffix : I18N.actualTag}`;
+
+      if (q.est) {
+        dom.ttPhaseBadge.textContent = I18N.forecastChip;
+        dom.ttPhaseBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-900/50 text-emerald-300 border border-emerald-500/35';
+      } else if (isBull) {
+        dom.ttPhaseBadge.textContent = `${I18N.bullBand} ${cyc.pct}`;
+        dom.ttPhaseBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#22ff88] border border-emerald-500/35';
+      } else {
+        dom.ttPhaseBadge.textContent = `${I18N.bearBand} ${cyc.pct}`;
+        dom.ttPhaseBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-[#ff4d4f] border border-rose-500/35';
+      }
+
+      if (q.est || q.price === null) {
+        dom.ttPriceRow.classList.add('hidden');
+        dom.ttSecRow.classList.add('hidden');
+      } else {
+        dom.ttPriceRow.classList.remove('hidden');
+        dom.ttPriceDot.style.backgroundColor = isBull ? '#22ff88' : '#ff4d4f';
+        dom.ttPrice.textContent = formatPrice(q.price);
+        const dd = ((q.price - ATH_PRICE) / ATH_PRICE) * 100;
+        dom.ttPriceMeta.textContent = Math.abs(dd) < 0.1 ? I18N.athLabel : `${I18N.fromAth} ${dd.toFixed(1)}%`;
+
+        if (HAS_SEC_METRIC && q.sec !== null) {
+          dom.ttSecRow.classList.remove('hidden');
+          dom.ttSecVal.textContent = formatSec(q.sec);
+        } else {
+          dom.ttSecRow.classList.add('hidden');
+        }
+      }
+
+      const ttDec = CFG_FIN.tooltipDecimals !== undefined ? CFG_FIN.tooltipDecimals : (CFG_FIN.decimals ?? 2);
+      dom.ttFinVal.textContent = formatFin(q.metric, ttDec);
+      dom.ttFinVal.className = `font-mono-num font-bold text-sm ${q.metric < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      dom.ttFinDot.className = `w-2 h-2 rounded-sm ${q.metric < 0 ? 'bg-rose-500' : 'bg-[#16a34a]'}`;
+
+      const growthParts = [];
+      if (q.yoy !== null) growthParts.push(`${q.yoy >= 0 ? '+' : ''}${q.yoy.toFixed(1)}% YoY`);
+      if (q.qoq !== null) growthParts.push(`${q.qoq >= 0 ? '+' : ''}${q.qoq.toFixed(1)}% QoQ`);
+      dom.ttFinGrowth.textContent = growthParts.join(' · ') || I18N.basePeriod;
+      dom.ttFinGrowth.className = `text-[10px] font-mono-num ${(q.yoy ?? q.qoq ?? 0) < 0 ? 'text-rose-300' : 'text-emerald-400'}`;
+
+      if (q.est) {
+        dom.ttCycleTitle.textContent = CFG_FORECAST.title || I18N.forecastLong;
+        dom.ttContextText.textContent = CFG_FORECAST.description || `${CFG_FIN.label || 'Metric'} -> ${formatFin(RAW_QUARTERS[RAW_QUARTERS.length - 1].metric)}`;
+      } else {
+        dom.ttCycleTitle.textContent = `${I18N.cycleBelong}${cyc.span} · ${cyc.name}`;
+        dom.ttContextText.textContent = q.milestone ? `★ ${q.milestone}${cyc.driver ? ` — ${cyc.driver}` : ''}` : (cyc.driver || '');
+      }
+
+      cachedTooltipHeight = dom.tooltip.offsetHeight || 220;
+    }
+
+    function positionTooltip(clientX, clientY) {
+      const ttW = 288, ttH = cachedTooltipHeight, margin = 16;
+      let left = clientX + margin;
+      let top = clientY - ttH * 0.5;
+      if (left + ttW > window.innerWidth - 10) left = clientX - ttW - margin;
+      if (left < 10) left = 10;
+      if (top < 10) top = 10;
+      if (top + ttH > window.innerHeight - 10) top = window.innerHeight - ttH - 10;
+      dom.tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+      dom.tooltip.style.opacity = '1';
+    }
+
+    function processPointer() {
+      pointerRafPending = false;
+      if (!canvasRect) updateCanvasRect();
+      const relX = pendingClientX - canvasRect.left;
+      const relY = pendingClientY - canvasRect.top;
+
+      if (relX < layout.padLeft || relX > layout.padLeft + layout.plotW || relY < layout.padTop || relY > layout.padTop + layout.plotH) {
+        hideTooltip();
+        return;
+      }
+
+      const { start, end } = getRangeBounds();
+      const count = Math.max(1, end - start + 1);
+      const step = layout.plotW / count;
+      const rawIdx = start + Math.floor((relX - layout.padLeft) / step);
+      const maxVisible = Math.min(end, Math.floor(state.progress + 0.01));
+
+      if (rawIdx < start || rawIdx > maxVisible) {
+        hideTooltip();
+        return;
+      }
+
+      if (state.hoverIdx !== rawIdx) {
+        state.hoverIdx = rawIdx;
+        render();
+        updateTooltipDOM(rawIdx);
+      }
+      positionTooltip(pendingClientX, pendingClientY);
+    }
+
+    function schedulePointer(clientX, clientY) {
+      pendingClientX = clientX;
+      pendingClientY = clientY;
+      if (!pointerRafPending) {
+        pointerRafPending = true;
+        requestAnimationFrame(processPointer);
+      }
+    }
+
+    canvas.addEventListener('mousemove', (e) => schedulePointer(e.clientX, e.clientY), { passive: true });
+    canvas.addEventListener('mouseleave', hideTooltip);
+    canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 0) schedulePointer(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => { if (e.touches.length > 0) schedulePointer(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    canvas.addEventListener('touchend', hideTooltip);
+    window.addEventListener('scroll', updateCanvasRect, { passive: true });
+
+    class EpicCinemaAudio {
+      constructor() {
+        this.ctx = null;
+        this.compNode = null;
+        this.masterGain = null;
+        this.speakerGain = null;
+        this.streamDest = null;
+        this.reverbNode = null;
+        this.analyser = null;
+        this.freqData = null;
+        this.pulseClickBuffer = null;
+        this._pcmProc = null;
+        this._pcmMute = null;
+        this.isRunning = false;
+        this.schedulerId = null;
+        this.nextStepTime = 0;
+        this.stepIdx = 0;
+        this.mood = { phase: 'bull', intensity: 0.35, isForecast: false };
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        try { this.ctx = new AudioCtx({ sampleRate: 48000 }); }
+        catch (_) { this.ctx = new AudioCtx(); }
+
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 5;
+        comp.attack.value = 0.008; comp.release.value = 0.22;
+        comp.channelCount = 2; comp.channelCountMode = 'explicit';
+        this.compNode = comp;
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.78;
+        this.speakerGain = this.ctx.createGain();
+        this.speakerGain.gain.value = 1.0;
+
+        this.streamDest = this.ctx.createMediaStreamDestination();
+        this.streamDest.channelCount = 2;
+        this.streamDest.channelCountMode = 'explicit';
+
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 64;
+        this.analyser.smoothingTimeConstant = 0.78;
+        this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+        this.reverbNode = this.ctx.createConvolver();
+        this.reverbNode.buffer = this._createReverbBuffer(2.2);
+        this.reverbWet = this.ctx.createGain();
+        this.reverbWet.gain.value = 0.42;
+        this.pulseClickBuffer = this._createPulseClickBuffer();
+
+        this.masterGain.connect(comp);
+        this.reverbNode.connect(this.reverbWet);
+        this.reverbWet.connect(comp);
+
+        comp.connect(this.analyser);
+        comp.connect(this.speakerGain);
+        this.speakerGain.connect(this.ctx.destination);
+        comp.connect(this.streamDest);
+
+        this.keepAliveOsc = this.ctx.createOscillator();
+        this.keepAliveGain = this.ctx.createGain();
+        this.keepAliveOsc.frequency.value = 440;
+        this.keepAliveGain.gain.value = 0.00001;
+        this.keepAliveOsc.connect(this.keepAliveGain);
+        this.keepAliveGain.connect(comp);
+        this.keepAliveOsc.start();
+      }
+
+      attachPcmTap(onPcmFrames) {
+        this.init();
+        this.detachPcmTap();
+        const proc = this.ctx.createScriptProcessor(4096, 2, 2);
+        const mute = this.ctx.createGain();
+        mute.gain.value = 0;
+        proc.onaudioprocess = (e) => {
+          const inBuf = e.inputBuffer;
+          const n = inBuf.length;
+          const ch0 = inBuf.getChannelData(0);
+          const ch1 = inBuf.numberOfChannels > 1 ? inBuf.getChannelData(1) : ch0;
+          const planar = new Float32Array(n * 2);
+          planar.set(ch0, 0);
+          planar.set(ch1, n);
+          onPcmFrames(planar, n, inBuf.sampleRate);
+        };
+        this.compNode.connect(proc);
+        proc.connect(mute);
+        mute.connect(this.ctx.destination);
+        this._pcmProc = proc;
+        this._pcmMute = mute;
+      }
+
+      detachPcmTap() {
+        if (this._pcmProc) {
+          try { this.compNode.disconnect(this._pcmProc); } catch (_) {}
+          try { this._pcmProc.disconnect(); } catch (_) {}
+          this._pcmProc.onaudioprocess = null;
+          this._pcmProc = null;
+        }
+        if (this._pcmMute) {
+          try { this._pcmMute.disconnect(); } catch (_) {}
+          this._pcmMute = null;
+        }
+      }
+
+      _createReverbBuffer(duration) {
+        const rate = this.ctx.sampleRate;
+        const len = Math.floor(rate * duration);
+        const buf = this.ctx.createBuffer(2, len, rate);
+        const invLen = 1 / len;
+        let seed = 0x12345678;
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          let lp = 0;
+          seed ^= (ch + 1) * 0x9e3779b9;
+          for (let i = 0; i < len; i++) {
+            seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+            const norm = 1 - i * invLen;
+            const white = (seed / 2147483648) * (norm * norm * norm);
+            lp = lp * 0.65 + white * 0.35;
+            data[i] = lp;
+          }
+        }
+        return buf;
+      }
+
+      _createPulseClickBuffer() {
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.06);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.22));
+        return buf;
+      }
+
+      async start(resetBar = false) {
+        this.init();
+        if (this.ctx.state === 'suspended') await this.ctx.resume();
+        if (resetBar) this.stepIdx = 0;
+        if (this.isRunning) return;
+        this.isRunning = true;
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.setTargetAtTime(0.78, this.ctx.currentTime, 0.08);
+        this.nextStepTime = this.ctx.currentTime + 0.04;
+        if (resetBar) this.triggerImpact(true);
+        this.schedulerId = setInterval(() => this._schedule(), 45);
+      }
+
+      stop(fadeSec = 0.35) {
+        if (!this.isRunning) return;
+        this.isRunning = false;
+        if (this.schedulerId) { clearInterval(this.schedulerId); this.schedulerId = null; }
+        if (this.ctx && this.masterGain) {
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(0.0001, now, fadeSec / 3);
+        }
+      }
+
+      fadeOutForOutro(durationSec = 1.6) {
+        if (!this.ctx || !this.masterGain) return;
+        const now = this.ctx.currentTime;
+        this._playPadChord(now, [73.42, 146.83, 220.0, 293.66, 349.23, 440.0], durationSec + 0.4, 0.24, 1800);
+        this._playTaiko(now, 0.65);
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+        this.masterGain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+      }
+
+      updateMood(progress, phase, metricVal, isForecast) {
+        this.mood.phase = phase;
+        this.mood.isForecast = isForecast;
+        const span = Math.max(1e-6, FIN_SCALE.max - FIN_SCALE.min);
+        const norm = Math.max(0, Math.min(1, (metricVal - FIN_SCALE.min) / span));
+        const timeNorm = RAW_QUARTERS.length > 1 ? progress / (RAW_QUARTERS.length - 1) : 0.5;
+        this.mood.intensity = Math.max(0.22, Math.min(1.0, 0.18 + (norm * 0.65 + timeNorm * 0.35) * 0.82));
+      }
+
+      getStream() { this.init(); return this.streamDest.stream; }
+
+      getSpectrum() {
+        if (!this.analyser || !this.freqData) return null;
+        this.analyser.getByteFrequencyData(this.freqData);
+        return this.freqData;
+      }
+
+      triggerImpact(isBullish = true) {
+        if (!this.ctx || !this.isRunning) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isBullish ? 105 : 85, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.65);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.55, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        osc.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        osc.onended = () => { gain.disconnect(); };
+        osc.start(now); osc.stop(now + 1.15);
+
+        if (isBullish) {
+          const chime = this.ctx.createOscillator(), cGain = this.ctx.createGain();
+          chime.type = 'triangle';
+          chime.frequency.setValueAtTime(587.33, now);
+          cGain.gain.setValueAtTime(0.001, now);
+          cGain.gain.linearRampToValueAtTime(0.11, now + 0.03);
+          cGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+          chime.connect(cGain); cGain.connect(this.reverbNode);
+          chime.onended = () => { cGain.disconnect(); };
+          chime.start(now); chime.stop(now + 1.25);
+        }
+      }
+
+      _schedule() {
+        if (!this.isRunning || !this.ctx) return;
+        const stepDur = 0.25;
+        while (this.nextStepTime < this.ctx.currentTime + 0.16) {
+          this._playStep(this.stepIdx, this.nextStepTime, stepDur);
+          this.nextStepTime += stepDur;
+          this.stepIdx++;
+        }
+      }
+
+      _playStep(step, t, stepDur) {
+        const barInLoop = Math.floor((step % 32) / 8), beatInBar = step % 8;
+        const { phase, intensity, isForecast } = this.mood;
+        const isBull = phase === 'bull' || isForecast;
+        const bullChords = [
+          { bass: 73.42, pad: [146.83, 220.00, 293.66, 349.23], arp: [293.66, 349.23, 440.00, 587.33], lead: 587.33 },
+          { bass: 58.27, pad: [116.54, 174.61, 233.08, 293.66], arp: [233.08, 293.66, 349.23, 466.16], lead: 523.25 },
+          { bass: 87.31, pad: [174.61, 220.00, 261.63, 349.23], arp: [261.63, 349.23, 440.00, 523.25], lead: 659.25 },
+          { bass: 65.41, pad: [130.81, 196.00, 261.63, 329.63], arp: [261.63, 329.63, 392.00, 523.25], lead: 698.46 }
+        ];
+        const bearChords = [
+          { bass: 73.42, pad: [146.83, 220.00, 293.66, 349.23], arp: [293.66, 349.23, 329.63, 293.66], lead: 440.00 },
+          { bass: 98.00, pad: [196.00, 233.08, 293.66, 392.00], arp: [293.66, 392.00, 349.23, 293.66], lead: 466.16 },
+          { bass: 77.78, pad: [155.56, 196.00, 233.08, 311.13], arp: [233.08, 311.13, 293.66, 233.08], lead: 392.00 },
+          { bass: 55.00, pad: [110.00, 164.81, 220.00, 277.18], arp: [220.00, 277.18, 329.63, 277.18], lead: 554.37 }
+        ];
+        const chord = isBull ? bullChords[barInLoop] : bearChords[barInLoop];
+
+        if (beatInBar === 0) {
+          this._playSubBass(t, chord.bass, stepDur * 7.8, 0.24 + intensity * 0.14);
+          this._playPadChord(t, chord.pad, stepDur * 8.1, 0.11 + intensity * 0.09, isBull ? (750 + intensity * 1650 + (isForecast ? 500 : 0)) : (480 + intensity * 550));
+        }
+        const arpFreq = chord.arp[beatInBar % chord.arp.length] * (isForecast && beatInBar % 2 === 1 ? 2 : 1);
+        const accent = (beatInBar === 0 || beatInBar === 3 || beatInBar === 6) ? 1.25 : 0.78;
+        this._playOstinato(t, arpFreq, stepDur * 0.82, (0.065 + intensity * 0.075) * accent, isBull);
+        if (intensity > 0.42 && (beatInBar === 0 || beatInBar === 4)) {
+          this._playLeadHorn(t, (beatInBar === 0 ? chord.lead : chord.arp[3]) * (isForecast ? 1.0 : 0.5), stepDur * 3.6, (intensity - 0.3) * 0.16, isBull);
+        }
+        if (beatInBar === 0) this._playTaiko(t, 0.34 + intensity * 0.34);
+        else if (beatInBar === 4 && intensity > 0.32) this._playTaiko(t, 0.25 + intensity * 0.26);
+        else if ((beatInBar === 3 || beatInBar === 6) && intensity > 0.58) this._playTaiko(t, 0.18 + intensity * 0.18);
+        if (intensity > 0.52 && (beatInBar === 2 || beatInBar === 6)) this._playPulseClick(t, 0.05 + intensity * 0.06);
+      }
+
+      _playSubBass(t, freq, dur, vol) {
+        const osc1 = this.ctx.createOscillator(), osc2 = this.ctx.createOscillator(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+        osc1.type = 'sawtooth'; osc1.frequency.setValueAtTime(freq, t);
+        osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 0.5, t);
+        filter.type = 'lowpass'; filter.frequency.setValueAtTime(220, t); filter.frequency.exponentialRampToValueAtTime(140, t + dur);
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(vol, t + 0.14);
+        gain.gain.setValueAtTime(vol * 0.85, t + dur - 0.25); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc1.connect(filter); osc2.connect(filter); filter.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        osc2.onended = () => { filter.disconnect(); gain.disconnect(); };
+        osc1.start(t); osc2.start(t); osc1.stop(t + dur + 0.05); osc2.stop(t + dur + 0.05);
+      }
+
+      _playPadChord(t, freqs, dur, vol, cutoff) {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass'; filter.Q.value = 1.4;
+        filter.frequency.setValueAtTime(cutoff * 0.55, t);
+        filter.frequency.linearRampToValueAtTime(cutoff, t + dur * 0.45);
+        filter.frequency.exponentialRampToValueAtTime(cutoff * 0.65, t + dur);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(vol / freqs.length, t + 0.35);
+        gain.gain.setValueAtTime((vol / freqs.length) * 0.9, t + dur - 0.4); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        filter.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        let ended = 0;
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f, t); osc.detune.setValueAtTime(idx % 2 === 0 ? -6 : 6, t);
+          osc.connect(filter);
+          osc.onended = () => { ended++; if (ended >= freqs.length) { filter.disconnect(); gain.disconnect(); } };
+          osc.start(t); osc.stop(t + dur + 0.06);
+        });
+      }
+
+      _playOstinato(t, freq, dur, vol, isBull) {
+        const osc = this.ctx.createOscillator(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+        osc.type = isBull ? 'sawtooth' : 'triangle'; osc.frequency.setValueAtTime(freq, t);
+        filter.type = 'lowpass'; filter.frequency.setValueAtTime(isBull ? 2200 : 1050, t); filter.frequency.exponentialRampToValueAtTime(380, t + dur);
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(vol, t + 0.012); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(filter); filter.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        osc.onended = () => { filter.disconnect(); gain.disconnect(); };
+        osc.start(t); osc.stop(t + dur + 0.04);
+      }
+
+      _playLeadHorn(t, freq, dur, vol, isBull) {
+        const osc = this.ctx.createOscillator(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, t);
+        filter.type = 'lowpass'; filter.Q.value = 1.8;
+        filter.frequency.setValueAtTime(isBull ? 1600 : 880, t);
+        filter.frequency.linearRampToValueAtTime(isBull ? 2600 : 1100, t + dur * 0.4);
+        filter.frequency.exponentialRampToValueAtTime(700, t + dur);
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(vol, t + 0.22); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(filter); filter.connect(gain); gain.connect(this.reverbNode); gain.connect(this.masterGain);
+        osc.onended = () => { filter.disconnect(); gain.disconnect(); };
+        osc.start(t); osc.stop(t + dur + 0.05);
+      }
+
+      _playTaiko(t, vol) {
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(128, t); osc.frequency.exponentialRampToValueAtTime(42, t + 0.22);
+        gain.gain.setValueAtTime(0.001, t); gain.gain.linearRampToValueAtTime(vol, t + 0.008); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        osc.onended = () => { gain.disconnect(); };
+        osc.start(t); osc.stop(t + 0.48);
+      }
+
+      _playPulseClick(t, vol) {
+        if (!this.pulseClickBuffer) return;
+        const src = this.ctx.createBufferSource(); src.buffer = this.pulseClickBuffer;
+        const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 1.2;
+        const gain = this.ctx.createGain(); gain.gain.value = vol;
+        src.connect(bp); bp.connect(gain); gain.connect(this.masterGain); gain.connect(this.reverbNode);
+        src.onended = () => { bp.disconnect(); gain.disconnect(); };
+        src.start(t);
+      }
+    }
+
+    const epicAudio = new EpicCinemaAudio();
+
+    class CinemaVideoExporter {
+      constructor() {
+        this.canvas = document.createElement('canvas');
+        this.canvas.width = 1920;
+        this.canvas.height = 1080;
+        this.canvas.style.cssText = 'position:fixed;left:-99999px;top:-99999px;width:1920px;height:1080px;pointer-events:none;opacity:0;';
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+
+        this.backdropCanvas = document.createElement('canvas');
+        this.backdropCanvas.width = 1920;
+        this.backdropCanvas.height = 1080;
+        this.backdropCtx = this.backdropCanvas.getContext('2d', { alpha: false });
+        this.backdropMetricKey = '';
+
+        this.chartLayout = { width: 1920, height: 1080, padLeft: 132, padRight: 175, padTop: 225, padBottom: 185, plotW: 1613, plotH: 670 };
+        this.mode = 'mediarecorder';
+        this.mp4Muxer = null;
+        this.videoEncoder = null;
+        this.audioEncoder = null;
+        this.encodingActive = false;
+        this.videoFrameCount = 0;
+        this.lastVideoTsMicros = -1;
+        this.audioSampleCount = 0;
+        this.mp4CodecLabel = 'H.264/AAC';
+        this.isStarting = false;
+        this.isStopping = false;
+
+        this.recorder = null;
+        this.chunks = [];
+        this.startTime = 0;
+        this.lastFrameTs = 0;
+        this.lastRecSec = -1;
+        this.mimeType = 'video/webm';
+        this.activeFormat = 'webm';
+        this.blobUrl = null;
+        this.outroTimer = null;
+        this.videoStream = null;
+        this.hadError = false;
+      }
+
+      async _ensureMp4Muxer() {
+        if (window.Mp4Muxer && window.Mp4Muxer.Muxer) return window.Mp4Muxer;
+        const urls = [
+          'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js',
+          'https://unpkg.com/mp4-muxer@5.1.3/build/mp4-muxer.min.js'
+        ];
+        for (const url of urls) {
+          const ok = await new Promise((resolve) => {
+            const s = document.createElement('script');
+            const timer = setTimeout(() => resolve(false), 4000);
+            s.src = url; s.async = true;
+            s.onload = () => { clearTimeout(timer); resolve(Boolean(window.Mp4Muxer && window.Mp4Muxer.Muxer)); };
+            s.onerror = () => { clearTimeout(timer); resolve(false); };
+            document.head.appendChild(s);
+          });
+          if (ok) return window.Mp4Muxer;
+        }
+        return null;
+      }
+
+      async _probeWebCodecsMp4(sampleRate) {
+        if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+        const Mp4MuxerLib = await this._ensureMp4Muxer();
+        if (!Mp4MuxerLib) return null;
+
+        const videoCandidates = [
+          { wcCodec: 'avc1.64002A', muxCodec: 'avc', label: 'H.264 High' },
+          { wcCodec: 'avc1.640028', muxCodec: 'avc', label: 'H.264 High' },
+          { wcCodec: 'avc1.4D002A', muxCodec: 'avc', label: 'H.264 Main' },
+          { wcCodec: 'avc1.4D4028', muxCodec: 'avc', label: 'H.264 Main' },
+          { wcCodec: 'avc1.42002A', muxCodec: 'avc', label: 'H.264 Baseline' },
+          { wcCodec: 'avc1.42E028', muxCodec: 'avc', label: 'H.264 Baseline' },
+          { wcCodec: 'vp09.00.40.08', muxCodec: 'vp9', label: 'VP9' },
+          { wcCodec: 'av01.0.08M.08', muxCodec: 'av1', label: 'AV1' }
+        ];
+
+        let chosenVideo = null;
+        for (const cand of videoCandidates) {
+          for (const hw of ['prefer-hardware', 'no-preference', 'prefer-software']) {
+            const cfg = { codec: cand.wcCodec, width: 1920, height: 1080, bitrate: 6000000, framerate: 30, hardwareAcceleration: hw };
+            if (cand.muxCodec === 'avc') cfg.avc = { format: 'avc' };
+            try {
+              const res = await VideoEncoder.isConfigSupported(cfg);
+              if (res && res.supported) {
+                const finalCfg = Object.assign({}, cfg, res.config || {});
+                if (cand.muxCodec === 'avc') finalCfg.avc = { format: 'avc' };
+                chosenVideo = { config: finalCfg, muxCodec: cand.muxCodec, label: cand.label };
+                break;
+              }
+            } catch (_) {}
+          }
+          if (chosenVideo) break;
+        }
+        if (!chosenVideo) return null;
+
+        let chosenAudio = null;
+        if (typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined') {
+          for (const ac of [{ wcCodec: 'mp4a.40.2', muxCodec: 'aac', label: 'AAC' }, { wcCodec: 'opus', muxCodec: 'opus', label: 'Opus' }]) {
+            const cfg = { codec: ac.wcCodec, sampleRate, numberOfChannels: 2, bitrate: 128000 };
+            try {
+              const res = await AudioEncoder.isConfigSupported(cfg);
+              if (res && res.supported) { chosenAudio = { config: res.config || cfg, muxCodec: ac.muxCodec, label: ac.label }; break; }
+            } catch (_) {}
+          }
+        }
+        return { Mp4MuxerLib, video: chosenVideo, audio: chosenAudio };
+      }
+
+      getBestMimeType(preferredFormat = 'webm') {
+        if (typeof MediaRecorder === 'undefined') return null;
+        if (preferredFormat === 'mp4') {
+          const mp4Candidates = [
+            'video/mp4;codecs="avc1.64002A, mp4a.40.2"',
+            'video/mp4;codecs=avc1.64002A,mp4a.40.2',
+            'video/mp4;codecs=avc1.64002a,mp4a.40.2',
+            'video/mp4;codecs=avc1.640028,mp4a.40.2',
+            'video/mp4;codecs=avc1.4D4028,mp4a.40.2',
+            'video/mp4;codecs=avc1.42002A,mp4a.40.2',
+            'video/mp4;codecs=avc1.42E028,mp4a.40.2',
+            'video/mp4;codecs=avc1.64002A,opus',
+            'video/mp4;codecs=avc1.4D4028,opus',
+            'video/mp4;codecs=avc1.42E028,opus',
+            'video/mp4;codecs=vp09.00.40.08,opus',
+            'video/mp4;codecs=vp9,opus',
+            'video/mp4;codecs=av01.0.08M.08,opus',
+            'video/mp4;codecs=avc1',
+            'video/mp4'
+          ];
+          for (const m of mp4Candidates) if (MediaRecorder.isTypeSupported(m)) return m;
+          return null;
+        }
+        for (const m of ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) {
+          if (MediaRecorder.isTypeSupported(m)) return m;
+        }
+        return '';
+      }
+
+      _ensureBackdrop() {
+        if (this.backdropMetricKey === state.metric) return;
+        this.backdropMetricKey = state.metric;
+
+        const c = this.backdropCtx, W = 1920, H = 1080;
+        const bgGrad = c.createRadialGradient(W * 0.5, 0, 120, W * 0.5, H * 0.45, W * 0.78);
+        bgGrad.addColorStop(0, '#161d25'); bgGrad.addColorStop(0.55, '#0a0c0e'); bgGrad.addColorStop(1, '#050608');
+        c.fillStyle = bgGrad;
+        c.fillRect(0, 0, W, H);
+
+        c.save();
+        c.beginPath();
+        c.roundRect(44, 178, W - 88, H - 285, 24);
+        c.fillStyle = 'rgba(17, 21, 26, 0.88)'; c.fill();
+        c.strokeStyle = 'rgba(255, 255, 255, 0.08)'; c.lineWidth = 1.5; c.stroke();
+        c.restore();
+
+        const leftTitle = CFG_FIN.title || CFG_FIN.label || 'Metric';
+        const rightTitle = (state.metric === 'sec' && HAS_SEC_METRIC)
+          ? (CFG_SEC.title || CFG_SEC.label || 'Secondary')
+          : (CFG_PRICE.title || 'Stock Price');
+
+        c.font = '800 32px "Inter", sans-serif';
+        const leftW = c.measureText(leftTitle).width;
+        const rightW = c.measureText(rightTitle).width;
+        const pillW = Math.max(640, Math.min(760, 210 + leftW + rightW));
+        const pillH = 114, pillX = (W - pillW) / 2, pillY = 36;
+
+        c.save();
+        c.beginPath();
+        c.roundRect(pillX, pillY, pillW, pillH, 24);
+        const pillGrad = c.createLinearGradient(0, pillY, 0, pillY + pillH);
+        pillGrad.addColorStop(0, '#191f26'); pillGrad.addColorStop(1, '#101419');
+        c.fillStyle = pillGrad; c.fill();
+        c.strokeStyle = 'rgba(255, 255, 255, 0.1)'; c.lineWidth = 1.5; c.stroke();
+
+        this._drawBrandLogo(c, pillX + 34, pillY + 26, 1.35);
+
+        const tx = pillX + 144;
+        c.font = '800 32px "Inter", sans-serif';
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillText(leftTitle, tx, pillY + 22);
+
+        const revUG = c.createLinearGradient(tx, 0, tx + leftW, 0);
+        revUG.addColorStop(0, '#15803d'); revUG.addColorStop(1, '#22c55e');
+        c.fillStyle = revUG;
+        c.beginPath(); c.roundRect(tx, pillY + 62, leftW, 4.5, 3); c.fill();
+
+        c.fillStyle = 'rgba(255, 255, 255, 0.18)';
+        c.fillRect(tx + leftW + 22, pillY + 24, 1.5, 42);
+
+        const rx = tx + leftW + 46;
+        c.fillStyle = '#ffffff';
+        c.fillText(rightTitle, rx, pillY + 22);
+
+        const rightUG = c.createLinearGradient(rx, 0, rx + rightW, 0);
+        if (state.metric === 'sec' && HAS_SEC_METRIC) {
+          rightUG.addColorStop(0, '#eab308'); rightUG.addColorStop(1, '#fbbf24');
+        } else {
+          rightUG.addColorStop(0, '#22ff88'); rightUG.addColorStop(0.5, '#34d399'); rightUG.addColorStop(1, '#ff4d4f');
+        }
+        c.fillStyle = rightUG;
+        c.beginPath(); c.roundRect(rx, pillY + 62, rightW, 4.5, 3); c.fill();
+
+        const compName = CFG_COMPANY.name || CFG_COMPANY.ticker || 'Stock';
+        const compTicker = CFG_COMPANY.ticker || 'TICKER';
+        c.font = '700 18px "Inter", sans-serif';
+        c.fillStyle = '#d4d4d8';
+        c.fillText(compName, tx, pillY + 78);
+        const nameW = c.measureText(compName).width;
+
+        c.font = '700 13px "JetBrains Mono", monospace';
+        const tickerW = Math.max(58, c.measureText(compTicker).width + 20);
+        const badgeX = tx + nameW + 14;
+        c.beginPath();
+        c.roundRect(badgeX, pillY + 75, tickerW, 24, 6);
+        c.fillStyle = 'rgba(0,0,0,0.55)'; c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1; c.stroke();
+        c.fillStyle = '#a1a1aa';
+        c.textAlign = 'center';
+        c.fillText(compTicker, badgeX + tickerW * 0.5, pillY + 80);
+        c.restore();
+
+        c.save();
+        c.beginPath(); c.roundRect(48, 44, 520, 98, 18);
+        c.fillStyle = 'rgba(19, 24, 30, 0.9)'; c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1.2; c.stroke();
+        c.textAlign = 'left'; c.textBaseline = 'top';
+        c.font = '600 13px "Inter", sans-serif';
+        c.fillStyle = '#71717a';
+        c.fillText(I18N.liveDateLabel, 72, 62);
+        c.fillText(CFG_FIN.label || 'Metric', 202, 62);
+        c.fillText((state.metric === 'sec' && HAS_SEC_METRIC) ? (CFG_SEC.label || 'Secondary') : (CFG_PRICE.tooltipLabel || CFG_PRICE.label || 'Price'), 355, 62);
+        c.restore();
+
+        c.save();
+        c.beginPath(); c.roundRect(W - 568, 44, 520, 98, 18);
+        c.fillStyle = 'rgba(19, 24, 30, 0.9)'; c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1.2; c.stroke();
+        c.restore();
+      }
+
+      async startRecording(forceFormat = null) {
+        if (this.isStarting || state.isRecording) return false;
+        this.isStarting = true;
+        try {
+          if (!this.canvas.parentNode) document.body.appendChild(this.canvas);
+          const requestedFmt = forceFormat || state.videoFormat || 'webm';
+          this.activeFormat = requestedFmt;
+          this.chunks = [];
+          this.hadError = false;
+          this.isStopping = false;
+          this.lastFrameTs = 0;
+          this.lastRecSec = -1;
+
+          const { start, end } = getRangeBounds();
+          state.progress = start;
+          state.lastCycleId = null;
+          state.lastMilestoneIdx = -1;
+
+          this._ensureBackdrop();
+          exportCache.ensure(this.chartLayout, 1, start, end);
+          epicAudio.init();
+          syncLiveTelemetry();
+          render();
+
+          if (requestedFmt === 'mp4') {
+            const wcProbe = await this._probeWebCodecsMp4(epicAudio.ctx.sampleRate);
+            if (wcProbe) {
+              this.mode = 'webcodecs-mp4';
+              this.mimeType = 'video/mp4';
+              this.mp4CodecLabel = wcProbe.audio ? `${wcProbe.video.label} + ${wcProbe.audio.label}` : wcProbe.video.label;
+
+              const muxOpts = {
+                target: new wcProbe.Mp4MuxerLib.ArrayBufferTarget(),
+                video: { codec: wcProbe.video.muxCodec, width: 1920, height: 1080, frameRate: 30 },
+                fastStart: 'in-memory',
+                firstTimestampBehavior: 'offset'
+              };
+              if (wcProbe.audio) {
+                muxOpts.audio = { codec: wcProbe.audio.muxCodec, sampleRate: epicAudio.ctx.sampleRate, numberOfChannels: 2 };
+              }
+
+              this.mp4Muxer = new wcProbe.Mp4MuxerLib.Muxer(muxOpts);
+              this.videoEncoder = new VideoEncoder({
+                output: (chunk, meta) => { if (this.mp4Muxer) this.mp4Muxer.addVideoChunk(chunk, meta); },
+                error: (e) => { console.warn('VideoEncoder error:', e); this.hadError = true; }
+              });
+              this.videoEncoder.configure(wcProbe.video.config);
+
+              if (wcProbe.audio) {
+                this.audioEncoder = new AudioEncoder({
+                  output: (chunk, meta) => { if (this.mp4Muxer) this.mp4Muxer.addAudioChunk(chunk, meta); },
+                  error: (e) => { console.warn('AudioEncoder error:', e); }
+                });
+                this.audioEncoder.configure(wcProbe.audio.config);
+              } else {
+                this.audioEncoder = null;
+              }
+
+              state.bgmEnabled = true;
+              updateBgmButtonUI();
+              await epicAudio.start(true);
+
+              this.videoFrameCount = 0;
+              this.lastVideoTsMicros = -1;
+              this.audioSampleCount = 0;
+              this.startTime = performance.now();
+              this.encodingActive = true;
+
+              if (this.audioEncoder) {
+                epicAudio.attachPcmTap((planar, frames, sr) => {
+                  if (!this.encodingActive || !this.audioEncoder || this.audioEncoder.state !== 'configured') return;
+                  const tsMicros = Math.round((this.audioSampleCount / sr) * 1000000);
+                  this.audioSampleCount += frames;
+                  try {
+                    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: frames, numberOfChannels: 2, timestamp: tsMicros, data: planar });
+                    this.audioEncoder.encode(ad);
+                    ad.close();
+                  } catch (err) { console.warn('AudioData encode error:', err); }
+                });
+              }
+
+              state.isRecording = true;
+              this._updateRecordUI(true);
+              this.drawFrame(true);
+              showToast(I18N.toastWcMp4(this.mp4CodecLabel));
+              return true;
+            }
+          }
+
+          this.mode = 'mediarecorder';
+          const mime = this.getBestMimeType(requestedFmt);
+          if (mime === null || !this.canvas.captureStream) {
+            showToast(requestedFmt === 'mp4' ? I18N.toastNoMp4Enc : I18N.toastNoMr);
+            return false;
+          }
+
+          this.mimeType = mime || (requestedFmt === 'mp4' ? 'video/mp4' : 'video/webm');
+          state.bgmEnabled = true;
+          updateBgmButtonUI();
+          await epicAudio.start(true);
+
+          this.startTime = performance.now();
+          this.drawFrame(true);
+
+          this.videoStream = this.canvas.captureStream(30);
+          const audioStream = epicAudio.getStream();
+          const combined = new MediaStream([...this.videoStream.getVideoTracks(), ...audioStream.getAudioTracks()]);
+          const recOpts = { videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 };
+          if (mime) recOpts.mimeType = mime;
+
+          try { this.recorder = new MediaRecorder(combined, recOpts); }
+          catch (_) {
+            try { this.recorder = mime ? new MediaRecorder(combined, { mimeType: mime }) : new MediaRecorder(combined); }
+            catch (_2) { this.recorder = new MediaRecorder(combined); }
+          }
+
+          this.recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) this.chunks.push(e.data); };
+          this.recorder.onerror = (e) => { console.warn('MediaRecorder error:', e); this.hadError = true; };
+          this.recorder.onstop = () => {
+            if (this.videoStream) { this.videoStream.getTracks().forEach(t => t.stop()); this.videoStream = null; }
+            epicAudio.stop(0.25);
+            state.bgmEnabled = false;
+            updateBgmButtonUI();
+            this._finalizeMediaRecorderVideo(requestedFmt);
+          };
+
+          const isMp4 = requestedFmt === 'mp4' || (this.recorder.mimeType || this.mimeType).includes('mp4');
+          if (isMp4) this.recorder.start(); else this.recorder.start(1000);
+
+          state.isRecording = true;
+          this._updateRecordUI(true);
+          showToast(I18N.toastRecStart(isMp4 ? 'MP4' : 'WebM'));
+          return true;
+        } finally {
+          this.isStarting = false;
+        }
+      }
+
+      async stopRecordingNow() {
+        if (!state.isRecording || this.isStopping) return;
+        this.isStopping = true;
+        if (this.outroTimer) { clearTimeout(this.outroTimer); this.outroTimer = null; }
+
+        this.drawFrame(true);
+        this.encodingActive = false;
+        state.isRecording = false;
+        this._updateRecordUI(false);
+        stopAnimation();
+
+        if (this.mode === 'webcodecs-mp4') {
+          epicAudio.detachPcmTap();
+          epicAudio.stop(0.25);
+          state.bgmEnabled = false;
+          updateBgmButtonUI();
+
+          try {
+            if (this.videoEncoder && this.videoEncoder.state === 'configured') {
+              await this.videoEncoder.flush();
+              this.videoEncoder.close();
+            }
+          } catch (e) { console.warn('VideoEncoder flush warning:', e); }
+          try {
+            if (this.audioEncoder && this.audioEncoder.state === 'configured') {
+              await this.audioEncoder.flush();
+              this.audioEncoder.close();
+            }
+          } catch (e) { console.warn('AudioEncoder flush warning:', e); }
+
+          let blob = null;
+          try {
+            if (this.mp4Muxer) {
+              this.mp4Muxer.finalize();
+              blob = new Blob([this.mp4Muxer.target.buffer], { type: 'video/mp4' });
+            }
+          } catch (e) { console.warn('Mp4Muxer finalize error:', e); }
+
+          this.videoEncoder = null; this.audioEncoder = null; this.mp4Muxer = null;
+          this.isStopping = false;
+
+          if (!blob || blob.size < 1024) {
+            showToast(I18N.toastMp4Fail);
+            return;
+          }
+          this._presentVideoBlob(blob, `video/mp4 (${this.mp4CodecLabel})`, 'mp4');
+          return;
+        }
+
+        this.isStopping = false;
+        if (this.recorder && this.recorder.state === 'recording') {
+          try { this.recorder.requestData(); } catch (_) {}
+          this.recorder.stop();
+        } else {
+          epicAudio.stop(0.25);
+          state.bgmEnabled = false;
+          updateBgmButtonUI();
+        }
+      }
+
+      finishWithOutro() {
+        if (!state.isRecording) return;
+        epicAudio.fadeOutForOutro(1.7);
+        const outroStart = performance.now();
+        const holdLoop = (ts) => {
+          if (!state.isRecording) return;
+          if (ts - this.lastFrameTs >= 31) {
+            this.drawFrame(true);
+            render();
+            updateMiniEqualizer(ts);
+          }
+          if (performance.now() - outroStart < 1800) requestAnimationFrame(holdLoop);
+          else this.stopRecordingNow();
+        };
+        requestAnimationFrame(holdLoop);
+      }
+
+      _finalizeMediaRecorderVideo(requestedFmt) {
+        const actualMime = (this.recorder && this.recorder.mimeType) || this.mimeType || (requestedFmt === 'mp4' ? 'video/mp4' : 'video/webm');
+        const blob = new Blob(this.chunks, { type: actualMime });
+        if (blob.size < 2048 || this.hadError) {
+          state.isRecording = false;
+          this._updateRecordUI(false);
+          stopAnimation();
+          showToast(I18N.toastMrFail);
+          return;
+        }
+        const ext = (requestedFmt === 'mp4' || actualMime.includes('mp4')) ? 'mp4' : 'webm';
+        this._presentVideoBlob(blob, actualMime.split(';')[0], ext);
+      }
+
+      _presentVideoBlob(blob, codecDesc, ext) {
+        if (this.blobUrl) URL.revokeObjectURL(this.blobUrl);
+        this.blobUrl = URL.createObjectURL(blob);
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        const elapsed = ((performance.now() - this.startTime) / 1000).toFixed(1);
+
+        dom.videoDecodeWarn.classList.add('hidden');
+        dom.exportedVideo.onerror = () => { dom.videoDecodeWarn.classList.remove('hidden'); };
+        dom.exportedVideo.src = this.blobUrl;
+        dom.exportedVideo.load();
+
+        const safeTicker = (CFG_COMPANY.ticker || 'STOCK').replace(/[^A-Za-z0-9_-]+/g, '_');
+        const safeMetric = (CFG_FIN.slug || CFG_FIN.title || 'Metric').replace(/[^A-Za-z0-9_-]+/g, '_');
+        dom.btnDownloadVideo.href = this.blobUrl;
+        dom.btnDownloadVideo.download = `${safeTicker}_${safeMetric}_Stock_1080p.${ext}`;
+        dom.videoSpecBadge.textContent = `1920×1080 · 30FPS · ${ext.toUpperCase()} · ${sizeMB} MB`;
+        dom.videoMetaInfo.textContent = I18N.videoMeta(elapsed, codecDesc);
+
+        dom.videoModal.classList.remove('hidden');
+        dom.videoModal.classList.add('flex');
+      }
+
+      _updateRecordUI(active) {
+        if (active) {
+          dom.btnRecordVideo.classList.add('recording');
+          dom.recBtnIcon.textContent = '⏹';
+          dom.recBtnText.textContent = I18N.stopBtn;
+          dom.recStatusPill.classList.remove('hidden');
+        } else {
+          dom.btnRecordVideo.classList.remove('recording');
+          dom.recBtnIcon.textContent = '🎬';
+          dom.recBtnText.textContent = I18N.recordBtn;
+          dom.recStatusPill.classList.add('hidden');
+        }
+      }
+
+      drawFrame(force = false) {
+        const now = performance.now();
+        if (!force && now - this.lastFrameTs < 31) return;
+        this.lastFrameTs = now;
+
+        this._ensureBackdrop();
+        const c = this.ctx, W = 1920, H = 1080;
+        c.drawImage(this.backdropCanvas, 0, 0);
+
+        const { start, end } = getRangeBounds();
+        exportCache.ensure(this.chartLayout, 1, start, end);
+
+        const curIdx = Math.max(start, Math.min(end, Math.floor(state.progress)));
+        const qCur = RAW_QUARTERS[curIdx] || RAW_QUARTERS[0];
+        const actIdx = Math.min(curIdx, ACTUAL_LAST_IDX);
+        const qAct = RAW_QUARTERS[actIdx] || qCur;
+        const cyc = getCycleForX(actIdx);
+        const isBull = cyc.type === 'bull';
+
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.font = '700 28px "JetBrains Mono", monospace';
+        c.fillStyle = '#ffffff';
+        c.fillText(`${qCur.label}${qCur.est ? '(e)' : ''}`, 72, 86);
+        c.fillStyle = qCur.metric < 0 ? '#fb7185' : '#34d399';
+        c.fillText(formatFin(qCur.metric), 202, 86);
+        c.fillStyle = (state.metric === 'sec' && HAS_SEC_METRIC) ? '#fbbf24' : (isBull ? '#22ff88' : '#ff4d4f');
+        c.fillText((state.metric === 'sec' && HAS_SEC_METRIC) ? formatSec(qAct.sec) : formatPrice(qAct.price), 355, 86);
+
+        const badgeText = qCur.est
+          ? I18N.forecastLong
+          : (isBull ? `▲ ${I18N.bullBand} ${cyc.pct}` : `▼ ${I18N.bearBand} ${cyc.pct}`);
+        const badgeBg = qCur.est ? 'rgba(54, 98, 72, 0.45)' : (isBull ? 'rgba(34, 255, 136, 0.18)' : 'rgba(255, 77, 79, 0.2)');
+        const badgeColor = qCur.est ? '#9ce0b7' : (isBull ? '#22ff88' : '#ff4d4f');
+
+        c.beginPath(); c.roundRect(W - 544, 65, 224, 54, 12);
+        c.fillStyle = badgeBg; c.fill();
+        c.strokeStyle = badgeColor; c.lineWidth = 1.2; c.stroke();
+        c.font = '700 20px "JetBrains Mono", "Inter", sans-serif';
+        c.fillStyle = badgeColor;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(badgeText, W - 432, 92);
+
+        const spec = epicAudio.getSpectrum();
+        const eqStartX = W - 296, eqBaseY = 120;
+        c.fillStyle = qCur.est ? '#5ea17a' : (isBull ? '#22ff88' : '#ff4d4f');
+        for (let b = 0; b < 24; b++) {
+          const v = spec ? spec[b] / 255 : 0.15;
+          const bh = Math.max(6, v * 54);
+          c.globalAlpha = 0.45 + v * 0.55;
+          c.beginPath(); c.roundRect(eqStartX + b * 9.5, eqBaseY - bh, 6, bh, 3); c.fill();
+        }
+        c.globalAlpha = 1;
+
+        renderBaseChart(c, this.chartLayout, 1, exportCache, start, end);
+
+        const subY = H - 78;
+        c.beginPath(); c.roundRect(44, subY, W - 88, 52, 14);
+        c.fillStyle = 'rgba(15, 19, 25, 0.92)'; c.fill();
+        c.strokeStyle = qCur.est ? 'rgba(94, 161, 122, 0.35)' : (isBull ? 'rgba(34, 255, 136, 0.32)' : 'rgba(255, 77, 79, 0.35)');
+        c.lineWidth = 1.2; c.stroke();
+
+        const driverTitle = qCur.est
+          ? (CFG_FORECAST.title || I18N.forecastLong)
+          : `${isBull ? '🟢' : '🔴'} ${cyc.span} · ${cyc.name} (${cyc.pct})`;
+        const driverDesc = qCur.est
+          ? (CFG_FORECAST.description || `${CFG_FIN.label || 'Metric'} -> ${formatFin(RAW_QUARTERS[RAW_QUARTERS.length - 1].metric)}`)
+          : (qCur.milestone ? `★ ${qCur.milestone}${cyc.driver ? ` — ${cyc.driver}` : ''}` : (cyc.driver || ''));
+
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.font = '700 18px "Inter", sans-serif';
+        c.fillStyle = qCur.est ? '#9ce0b7' : (isBull ? '#22ff88' : '#ff4d4f');
+        c.fillText(driverTitle, 70, subY + 26);
+        const titleW = c.measureText(driverTitle).width;
+        if (driverDesc) {
+          c.font = '500 17px "Inter", sans-serif';
+          c.fillStyle = '#e5e7eb';
+          c.fillText(`｜  ${driverDesc}`, 84 + titleW, subY + 26);
+        }
+
+        const pct = end > start ? (state.progress - start) / (end - start) : 1;
+        c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(0, H - 6, W, 6);
+        c.fillStyle = (state.metric === 'sec' && HAS_SEC_METRIC) ? '#fbbf24' : (isBull ? '#22ff88' : '#ff4d4f');
+        c.fillRect(0, H - 6, W * pct, 6);
+
+        if (this.mode === 'webcodecs-mp4' && this.encodingActive && this.videoEncoder && this.videoEncoder.state === 'configured') {
+          if (this.videoEncoder.encodeQueueSize <= 5) {
+            let tsMicros = Math.max(0, Math.round((now - this.startTime) * 1000));
+            if (tsMicros <= this.lastVideoTsMicros) tsMicros = this.lastVideoTsMicros + 33333;
+            this.lastVideoTsMicros = tsMicros;
+            try {
+              const vf = new VideoFrame(this.canvas, { timestamp: tsMicros, duration: 33333 });
+              this.videoEncoder.encode(vf, { keyFrame: (this.videoFrameCount % 60) === 0 });
+              vf.close();
+              this.videoFrameCount++;
+            } catch (err) { console.warn('VideoFrame encode error:', err); }
+          }
+        }
+
+        if (state.isRecording) {
+          const sec = Math.floor((now - this.startTime) / 1000);
+          if (sec !== this.lastRecSec) {
+            this.lastRecSec = sec;
+            const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+            const ss = String(sec % 60).padStart(2, '0');
+            const fmtTag = this.activeFormat === 'mp4' ? 'MP4' : 'WebM';
+            dom.recStatusText.textContent = `${I18N.recPrefix} ${fmtTag} · ${mm}:${ss}`;
+          }
+        }
+      }
+
+      _drawBrandLogo(c, x, y, s) {
+        if (LOGO_CANVAS_PATHS) {
+          c.save();
+          c.translate(x, y);
+          c.scale(s, s);
+          for (const item of LOGO_CANVAS_PATHS) {
+            c.fillStyle = item.fill;
+            if (item.type === 'rect') {
+              c.beginPath();
+              c.roundRect(item.x, item.y, item.w, item.h, item.r);
+              c.fill();
+            } else if (item.path) {
+              c.fill(item.path);
+            }
+          }
+          c.restore();
+          return;
+        }
+        const accent = CFG_COMPANY.accentColor || '#22ff88';
+        const sym = (CFG_COMPANY.ticker || 'EQ').slice(0, 4).toUpperCase();
+        c.save();
+        c.translate(x, y);
+        c.scale(s, s);
+        c.beginPath();
+        c.roundRect(2, 2, 56, 42, 10);
+        c.fillStyle = 'rgba(255,255,255,0.06)';
+        c.fill();
+        c.strokeStyle = accent;
+        c.lineWidth = 2;
+        c.stroke();
+        c.font = `800 ${sym.length <= 3 ? 16 : 13}px "JetBrains Mono", monospace`;
+        c.fillStyle = accent;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(sym, 30, 24);
+        c.restore();
+      }
+    }
+
+    const cinemaExporter = new CinemaVideoExporter();
+
+    let toastTimer = null;
+    function showToast(msg) {
+      dom.toastMsg.textContent = msg;
+      dom.toastMsg.style.opacity = '1';
+      dom.toastMsg.style.transform = 'translate(-50%, -6px)';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        dom.toastMsg.style.opacity = '0';
+        dom.toastMsg.style.transform = 'translate(-50%, 0px)';
+      }, 3600);
+    }
+
+    function updateBgmButtonUI() {
+      if (state.bgmEnabled) {
+        dom.btnToggleBgm.classList.add('border-emerald-400/50', 'text-emerald-300');
+        dom.bgmText.textContent = I18N.bgmOn;
+        dom.eqMini.classList.remove('opacity-40');
+      } else {
+        dom.btnToggleBgm.classList.remove('border-emerald-400/50', 'text-emerald-300');
+        dom.bgmText.textContent = I18N.bgmOff;
+        dom.eqMini.classList.add('opacity-40');
+      }
+    }
+
+    let lastEqUpdateTs = 0, lastEqColor = '', eqIsIdle = true;
+    function updateMiniEqualizer(ts = performance.now()) {
+      if (!state.bgmEnabled || !epicAudio.isRunning) {
+        if (!eqIsIdle) {
+          eqIsIdle = true;
+          const idleScales = [0.28, 0.45, 0.36, 0.52];
+          for (let i = 0; i < dom.eqBars.length; i++) dom.eqBars[i].style.transform = `scaleY(${idleScales[i]})`;
+        }
+        return;
+      }
+      if (ts - lastEqUpdateTs < 48) return;
+      lastEqUpdateTs = ts;
+      eqIsIdle = false;
+      const spec = epicAudio.getSpectrum();
+      if (!spec) return;
+      const actIdx = Math.min(Math.floor(state.progress), ACTUAL_LAST_IDX);
+      const cyc = getCycleForX(actIdx);
+      const color = (state.metric === 'sec' && HAS_SEC_METRIC) ? '#fbbf24' : (cyc.type === 'bull' ? '#22ff88' : '#ff4d4f');
+      const colorChanged = color !== lastEqColor;
+      if (colorChanged) lastEqColor = color;
+      for (let i = 0; i < dom.eqBars.length; i++) {
+        const scale = Math.max(0.24, Math.min(1.08, (spec[i * 3 + 1] / 255) * 1.08));
+        dom.eqBars[i].style.transform = `scaleY(${scale.toFixed(2)})`;
+        if (colorChanged) dom.eqBars[i].style.backgroundColor = color;
+      }
+    }
+
+    let animFrameId = null, lastTs = null;
+    const domCache = { start: -1, end: -1, idx: -1, metric: '', phaseKey: '', scrubberClass: '', scrubberGradKey: '' };
+
+    function syncLiveTelemetry(ts = performance.now()) {
+      if (RAW_QUARTERS.length === 0) return;
+      const { start, end } = getRangeBounds();
+      if (domCache.start !== start || domCache.end !== end) {
+        domCache.start = start;
+        domCache.end = end;
+        dom.timeScrubber.min = start;
+        dom.timeScrubber.max = end;
+        dom.scrubberStart.textContent = RAW_QUARTERS[start].label;
+        dom.scrubberEnd.textContent = `${RAW_QUARTERS[end].label}${RAW_QUARTERS[end].est ? '(e)' : ''}`;
+      }
+      dom.timeScrubber.value = state.progress;
+
+      const idx = Math.max(start, Math.min(end, Math.floor(state.progress)));
+      const q = RAW_QUARTERS[idx];
+      const actIdx = Math.min(idx, ACTUAL_LAST_IDX);
+      const qAct = RAW_QUARTERS[actIdx] || q;
+      const cyc = getCycleForX(actIdx);
+
+      if (state.bgmEnabled && epicAudio.isRunning) {
+        epicAudio.updateMood(state.progress, cyc.type, q.metric, q.est);
+        if (state.lastCycleId !== null && state.lastCycleId !== cyc.id) epicAudio.triggerImpact(cyc.type === 'bull');
+        if (q.milestone && state.lastMilestoneIdx !== idx) {
+          epicAudio.triggerImpact(cyc.type === 'bull');
+          state.lastMilestoneIdx = idx;
+        }
+      }
+      state.lastCycleId = cyc.id;
+
+      if (domCache.idx !== idx || domCache.metric !== state.metric) {
+        domCache.idx = idx;
+        domCache.metric = state.metric;
+        dom.liveDate.textContent = `${q.label}${q.est ? '(e)' : ''}`;
+        dom.liveFinVal.textContent = formatFin(q.metric);
+        dom.liveFinVal.className = `font-mono-num font-bold text-sm leading-tight ${q.metric < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+
+        if (state.metric === 'sec' && HAS_SEC_METRIC) {
+          dom.liveMetricLabel.textContent = CFG_SEC.label || 'Secondary';
+          dom.liveMetricVal.textContent = formatSec(qAct.sec);
+          dom.liveMetricVal.style.color = '#fbbf24';
+          if (domCache.phaseKey !== 'sec') {
+            domCache.phaseKey = 'sec';
+            dom.livePhaseBadge.textContent = CFG_SEC.title || CFG_SEC.label || 'Secondary';
+            dom.livePhaseBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35';
+          }
+          if (domCache.scrubberClass !== 'sec') {
+            domCache.scrubberClass = 'sec';
+            dom.timeScrubber.className = 'scrubber sec-thumb w-full';
+          }
+        } else {
+          dom.liveMetricLabel.textContent = CFG_PRICE.label || 'Price';
+          dom.liveMetricVal.textContent = formatPrice(qAct.price);
+          const pk = `${cyc.type}:${cyc.pct}`;
+          if (cyc.type === 'bull') {
+            dom.liveMetricVal.style.color = '#22ff88';
+            if (domCache.phaseKey !== pk) {
+              domCache.phaseKey = pk;
+              dom.livePhaseBadge.textContent = `${I18N.bull} ${cyc.pct}`;
+              dom.livePhaseBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/20 text-[#22ff88] border border-emerald-500/35';
+            }
+            if (domCache.scrubberClass !== 'bull') {
+              domCache.scrubberClass = 'bull';
+              dom.timeScrubber.className = 'scrubber w-full';
+            }
+          } else {
+            dom.liveMetricVal.style.color = '#ff4d4f';
+            if (domCache.phaseKey !== pk) {
+              domCache.phaseKey = pk;
+              dom.livePhaseBadge.textContent = `${I18N.bear} ${cyc.pct}`;
+              dom.livePhaseBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/20 text-[#ff4d4f] border border-rose-500/35';
+            }
+            if (domCache.scrubberClass !== 'bear') {
+              domCache.scrubberClass = 'bear';
+              dom.timeScrubber.className = 'scrubber bear-thumb w-full';
+            }
+          }
+        }
+      }
+
+      const pctQ = end > start ? Math.round(((state.progress - start) / (end - start)) * 400) * 0.25 : 100;
+      const trackColor = (state.metric === 'sec' && HAS_SEC_METRIC) ? '#fbbf24' : (cyc.type === 'bull' ? '#22ff88' : '#ff4d4f');
+      const gradKey = `${trackColor}:${pctQ}`;
+      if (domCache.scrubberGradKey !== gradKey) {
+        domCache.scrubberGradKey = gradKey;
+        dom.timeScrubber.style.background = `linear-gradient(to right, ${trackColor} 0%, ${trackColor} ${pctQ}%, rgba(255,255,255,0.1) ${pctQ}%, rgba(255,255,255,0.1) 100%)`;
+      }
+      updateMiniEqualizer(ts);
+    }
+
+    function stopAnimation() {
+      const wasPlaying = state.isPlaying;
+      state.isPlaying = false;
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = null; lastTs = null;
+      dom.playIcon.textContent = '▶';
+      dom.playText.textContent = I18N.play;
+      if (!state.isRecording && (!cinemaExporter.recorder || cinemaExporter.recorder.state !== 'recording') && epicAudio.isRunning) {
+        epicAudio.stop(0.35);
+      }
+      updateMiniEqualizer();
+      if (wasPlaying) render();
+    }
+
+    function startAnimation(fromStart = false) {
+      const { start, end } = getRangeBounds();
+      if (fromStart || state.progress >= end - 0.05) {
+        state.progress = start;
+        state.lastCycleId = null;
+        state.lastMilestoneIdx = -1;
+      }
+      state.isPlaying = true;
+      dom.playIcon.textContent = '⏸';
+      dom.playText.textContent = I18N.pause;
+      lastTs = null;
+      if (state.bgmEnabled && !epicAudio.isRunning) epicAudio.start(fromStart);
+
+      const totalSpan = Math.max(1, end - start);
+      const baseDurationMs = Math.max(3000, 15000 * (totalSpan / 48));
+      const baseQPerMs = totalSpan / baseDurationMs;
+
+      function tick(ts) {
+        if (!state.isPlaying) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(60, ts - lastTs);
+        lastTs = ts;
+        state.progress += dt * baseQPerMs * state.speed;
+        if (state.progress >= end) {
+          state.progress = end;
+          syncLiveTelemetry(ts);
+          render();
+          if (state.isRecording) {
+            cinemaExporter.drawFrame(true);
+            state.isPlaying = false;
+            animFrameId = null;
+            cinemaExporter.finishWithOutro();
+          } else {
+            stopAnimation();
+          }
+          return;
+        }
+        syncLiveTelemetry(ts);
+        render();
+        if (state.isRecording) cinemaExporter.drawFrame(false);
+        animFrameId = requestAnimationFrame(tick);
+      }
+      animFrameId = requestAnimationFrame(tick);
+    }
+
+    function renderCycleCards() {
+      dom.cycleGrid.innerHTML = '';
+      CYCLES.forEach(c => {
+        const isBull = c.type === 'bull';
+        const isSelected = state.selectedCycleId === c.id;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `cycle-card text-left rounded-xl p-2.5 flex flex-col justify-between cursor-pointer ${isSelected ? (isBull ? 'selected-bull' : 'selected-bear') : ''}`;
+        card.innerHTML = `<div class="flex items-center justify-between gap-1 w-full"><span class="text-[10px] font-mono-num text-zinc-400">${c.span}</span><span class="text-[11px] font-mono-num font-bold ${isBull ? 'text-[#22ff88]' : 'text-[#ff4d4f]'}">${c.pct}</span></div><div class="mt-1 text-xs font-semibold text-zinc-100 truncate w-full">${c.name}</div><div class="mt-1 flex items-center justify-between text-[10px] font-mono-num text-zinc-500 w-full"><span>${formatPrice(c.fromPrice)} → ${formatPrice(c.toPrice)}</span><span class="w-1.5 h-1.5 rounded-full ${isBull ? 'bg-[#22ff88]' : 'bg-[#ff4d4f]'}"></span></div>`;
+        card.addEventListener('click', () => {
+          stopAnimation();
+          if (state.selectedCycleId === c.id) {
+            state.selectedCycleId = null;
+            dom.btnResetCycle.classList.add('hidden');
+          } else {
+            state.selectedCycleId = c.id;
+            dom.btnResetCycle.classList.remove('hidden');
+          }
+          state.progress = getRangeBounds().end;
+          renderCycleCards();
+          syncLiveTelemetry();
+          render();
+        });
+        dom.cycleGrid.appendChild(card);
+      });
+    }
+
+    const btnMetricPrice = document.getElementById('btnMetricPrice');
+    const btnMetricSec = document.getElementById('btnMetricSec');
+    const scaleSwitcher = document.getElementById('scaleSwitcher');
+    const bandsToggleWrap = document.getElementById('bandsToggleWrap');
+    const headerRightTitle = document.getElementById('headerRightTitle');
+    const headerRightUnderline = document.getElementById('headerRightUnderline');
+    const legendBull = document.getElementById('legendBull');
+    const legendBear = document.getElementById('legendBear');
+    const legendSec = document.getElementById('legendSec');
+
+    btnMetricPrice.addEventListener('click', () => {
+      state.metric = 'price';
+      btnMetricPrice.classList.add('active-bull'); btnMetricPrice.classList.remove('text-zinc-400');
+      btnMetricSec.classList.remove('active-gold'); btnMetricSec.classList.add('text-zinc-400');
+      scaleSwitcher.classList.remove('hidden');
+      if (CYCLES.length > 0) bandsToggleWrap.classList.remove('hidden');
+      headerRightTitle.textContent = CFG_PRICE.title || 'Stock Price';
+      headerRightUnderline.className = 'underline-bull-bear w-full mt-1.5';
+      legendBull.classList.remove('hidden'); legendBear.classList.remove('hidden'); legendSec.classList.add('hidden');
+      syncLiveTelemetry();
+      render();
+    });
+
+    if (HAS_SEC_METRIC) {
+      btnMetricSec.addEventListener('click', () => {
+        state.metric = 'sec';
+        btnMetricSec.classList.add('active-gold'); btnMetricSec.classList.remove('text-zinc-400');
+        btnMetricPrice.classList.remove('active-bull'); btnMetricPrice.classList.add('text-zinc-400');
+        scaleSwitcher.classList.add('hidden');
+        bandsToggleWrap.classList.add('hidden');
+        headerRightTitle.textContent = CFG_SEC.title || CFG_SEC.label || 'Secondary';
+        headerRightUnderline.className = 'underline-sec w-full mt-1.5';
+        legendBull.classList.add('hidden'); legendBear.classList.add('hidden'); legendSec.classList.remove('hidden');
+        syncLiveTelemetry();
+        render();
+      });
+    }
+
+    const btnScaleLinear = document.getElementById('btnScaleLinear');
+    const btnScaleLog = document.getElementById('btnScaleLog');
+    btnScaleLinear.addEventListener('click', () => {
+      state.scale = 'linear';
+      btnScaleLinear.classList.add('active'); btnScaleLinear.classList.remove('text-zinc-400');
+      btnScaleLog.classList.remove('active'); btnScaleLog.classList.add('text-zinc-400');
+      render();
+    });
+    btnScaleLog.addEventListener('click', () => {
+      state.scale = 'log';
+      btnScaleLog.classList.add('active'); btnScaleLog.classList.remove('text-zinc-400');
+      btnScaleLinear.classList.remove('active'); btnScaleLinear.classList.add('text-zinc-400');
+      render();
+    });
+
+    document.getElementById('toggleBands').addEventListener('change', (e) => { state.showBands = e.target.checked; render(); });
+    document.getElementById('toggleMilestones').addEventListener('change', (e) => { state.showMilestones = e.target.checked; render(); });
+    document.getElementById('btnPlayPause').addEventListener('click', () => { state.isPlaying ? stopAnimation() : startAnimation(false); });
+    document.getElementById('btnReplay').addEventListener('click', async () => {
+      if (state.isRecording) await cinemaExporter.stopRecordingNow();
+      stopAnimation();
+      startAnimation(true);
+    });
+
+    dom.btnToggleBgm.addEventListener('click', async () => {
+      state.bgmEnabled = !state.bgmEnabled;
+      updateBgmButtonUI();
+      if (state.bgmEnabled) {
+        await epicAudio.start(false);
+        showToast(I18N.bgmToast);
+        if (!state.isPlaying) startAnimation(false);
+      } else {
+        epicAudio.stop(0.3);
+        updateMiniEqualizer();
+      }
+    });
+
+    dom.btnRecordVideo.addEventListener('click', async () => {
+      if (state.isRecording) { await cinemaExporter.stopRecordingNow(); return; }
+      stopAnimation();
+      const started = await cinemaExporter.startRecording();
+      if (started) startAnimation(false);
+    });
+
+    function setVideoFormatUI(fmt) {
+      state.videoFormat = fmt;
+      document.querySelectorAll('.format-btn').forEach(b => {
+        if (b.dataset.format === fmt) { b.classList.add('active'); b.classList.remove('text-zinc-400'); }
+        else { b.classList.remove('active'); b.classList.add('text-zinc-400'); }
+      });
+    }
+
+    document.querySelectorAll('.format-btn').forEach(btn => {
+      btn.addEventListener('click', () => { if (!state.isRecording) setVideoFormatUI(btn.dataset.format); });
+    });
+
+    function closeVideoModal() {
+      dom.exportedVideo.pause();
+      dom.videoModal.classList.add('hidden');
+      dom.videoModal.classList.remove('flex');
+    }
+
+    document.getElementById('btnCloseModal').addEventListener('click', closeVideoModal);
+    document.getElementById('btnRecordAgain').addEventListener('click', async () => {
+      closeVideoModal(); stopAnimation();
+      const started = await cinemaExporter.startRecording();
+      if (started) startAnimation(false);
+    });
+    document.getElementById('btnRetryWebm').addEventListener('click', async () => {
+      closeVideoModal(); stopAnimation(); setVideoFormatUI('webm');
+      const started = await cinemaExporter.startRecording('webm');
+      if (started) startAnimation(false);
+    });
+    dom.videoModal.addEventListener('click', (e) => { if (e.target.id === 'videoModal') closeVideoModal(); });
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => { b.classList.remove('active'); b.classList.add('text-zinc-400'); });
+        btn.classList.add('active'); btn.classList.remove('text-zinc-400');
+      });
+    });
+
+    dom.timeScrubber.addEventListener('input', (e) => {
+      stopAnimation();
+      state.progress = parseFloat(e.target.value);
+      syncLiveTelemetry();
+      render();
+    });
+
+    dom.btnResetCycle.addEventListener('click', () => {
+      state.selectedCycleId = null;
+      dom.btnResetCycle.classList.add('hidden');
+      state.progress = getRangeBounds().end;
+      renderCycleCards();
+      syncLiveTelemetry();
+      render();
+    });
+
+    let resizeRaf = null;
+    window.addEventListener('resize', () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => { resizeRaf = null; resizeCanvas(); });
+    });
+
+    function bootDashboard() {
+      initStaticLabels();
+      renderCycleCards();
+      resizeCanvas();
+      syncLiveTelemetry();
+      startAnimation(true);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootDashboard);
+    else bootDashboard();
+  </script>
+</body>
+</html>
